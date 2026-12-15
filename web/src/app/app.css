@@ -1,0 +1,1507 @@
+/* NextNotes app shell - navigation | note list | editor.
+ *
+ * Built on Nextcloud's own theme variables (the same ones @nextcloud/vue's
+ * NcAppNavigation / NcListItem / NcButton read), so the app follows the
+ * user's theme, primary color, dark mode and high-contrast settings
+ * automatically. `.nn-standalone` (set when there's no Nextcloud page
+ * around us, i.e. the native app WebViews) supplies defaults for them. */
+
+.nn-standalone {
+	--color-main-background: #ffffff;
+	--color-main-background-blur: rgba(255, 255, 255, 0.8);
+	--color-main-text: #222222;
+	--color-text-maxcontrast: #6b6b6b;
+	--color-background-hover: #f5f5f5;
+	--color-background-dark: #ededed;
+	--color-background-darker: #dbdbdb;
+	--color-border: #ededed;
+	--color-border-dark: #dbdbdb;
+	--color-border-maxcontrast: #7d7d7d;
+	--color-primary-element: #00679e;
+	--color-primary-element-hover: #00507a;
+	--color-primary-element-text: #ffffff;
+	--color-primary-element-light: #e5eff5;
+	--color-primary-element-light-hover: #d9e3e8;
+	--color-primary-element-light-text: #00293f;
+	--color-element-error: #c90000;
+	--color-text-error: #bf0000;
+	--color-error: #ffe7e7;
+	--color-box-shadow-rgb: 77, 77, 77;
+	--border-radius-element: 8px;
+	--border-radius-container: 12px;
+	--border-radius-container-large: 16px;
+	--border-radius-pill: 100px;
+	--default-clickable-area: 34px;
+	--default-grid-baseline: 4px;
+	--default-font-size: 15px;
+	--font-size-small: 13px;
+	--font-face: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-family: var(--font-face);
+	font-size: var(--default-font-size);
+	color: var(--color-main-text);
+	background: var(--color-main-background);
+}
+
+@media (prefers-color-scheme: dark) {
+	.nn-standalone {
+		--color-main-background: #171717;
+		--color-main-background-blur: rgba(23, 23, 23, 0.85);
+		--color-main-text: #ebebeb;
+		--color-text-maxcontrast: #a3a3a3;
+		--color-background-hover: #292929;
+		--color-background-dark: #212121;
+		--color-background-darker: #333333;
+		--color-border: #2e2e2e;
+		--color-border-dark: #3b3b3b;
+		--color-border-maxcontrast: #8c8c8c;
+		--color-primary-element: #0082c9;
+		--color-primary-element-hover: #1a8fce;
+		--color-primary-element-light: #16303f;
+		--color-primary-element-light-hover: #1d3b4d;
+		--color-primary-element-light-text: #d6ecf8;
+		--color-element-error: #ff5252;
+		--color-text-error: #ff7070;
+		--color-box-shadow-rgb: 0, 0, 0;
+	}
+}
+
+/* main.php's mount div is itself a flex child of Nextcloud's #content. */
+#nextnotes-app {
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 100%;
+}
+
+.nn-app {
+	--nn-nav-width: var(--navigation-width, 300px);
+	--nn-list-width: 340px;
+	--nn-gap: var(--default-grid-baseline, 4px);
+	--nn-radius: var(--border-radius-element, 8px);
+	--nn-click: var(--default-clickable-area, 34px);
+	--nn-shadow: 0 2px 12px rgba(var(--color-box-shadow-rgb, 77, 77, 77), 0.18);
+
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	line-height: 1.5;
+}
+
+.nn-app *,
+.nn-app *::before,
+.nn-app *::after,
+.nn-menu,
+.nn-menu *,
+.nn-dialog-backdrop * {
+	box-sizing: border-box;
+}
+
+.nn-icon {
+	flex: 0 0 auto;
+	display: block;
+}
+
+.nn-app [hidden],
+.nn-menu [hidden] {
+	display: none !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Buttons (NcButton look). Selectors are doubly qualified on purpose:
+ * Nextcloud's global `button:not(.button-vue, …)` reset in core/css
+ * (specificity 0,1,1) otherwise wins over a single class.            */
+
+.nn-app button,
+.nn-menu button,
+.nn-dialog button {
+	font: inherit;
+	margin: 0;
+	min-height: 0;
+}
+
+.nn-app .nn-button.nn-button,
+.nn-dialog .nn-button.nn-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: var(--nn-click, 34px);
+	padding: 0 14px;
+	border: none;
+	border-radius: var(--border-radius-element, 8px);
+	background: var(--color-primary-element-light);
+	color: var(--color-primary-element-light-text);
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.nn-app .nn-button.nn-button:hover,
+.nn-dialog .nn-button.nn-button:hover {
+	background: var(--color-primary-element-light-hover);
+}
+
+.nn-app .nn-button.nn-button.nn-button--primary,
+.nn-dialog .nn-button.nn-button.nn-button--primary {
+	background: var(--color-primary-element);
+	color: var(--color-primary-element-text);
+}
+
+.nn-app .nn-button.nn-button.nn-button--primary:hover,
+.nn-dialog .nn-button.nn-button.nn-button--primary:hover {
+	background: var(--color-primary-element-hover);
+}
+
+.nn-dialog .nn-button.nn-button.nn-button--error {
+	background: var(--color-element-error, #c90000);
+	color: #fff;
+}
+
+.nn-dialog .nn-button.nn-button.nn-button--error:hover {
+	filter: brightness(0.92);
+	background: var(--color-element-error, #c90000);
+}
+
+.nn-app .nn-button.nn-button.nn-button--small {
+	height: 30px;
+	padding: 0 12px;
+	font-size: var(--font-size-small, 13px);
+}
+
+.nn-app .nn-icon-btn.nn-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: var(--nn-click);
+	height: var(--nn-click);
+	padding: 0;
+	border: none;
+	border-radius: var(--nn-radius);
+	background: transparent;
+	color: var(--color-main-text);
+	cursor: pointer;
+	opacity: 0.85;
+}
+
+.nn-app .nn-icon-btn.nn-icon-btn:hover,
+.nn-app .nn-icon-btn.nn-icon-btn.is-open {
+	background: var(--color-background-hover);
+	opacity: 1;
+}
+
+.nn-app .nn-icon-btn.nn-icon-btn:disabled,
+.nn-app .nn-icon-btn.nn-icon-btn:disabled:hover {
+	background: transparent;
+	cursor: default;
+	opacity: 0.35;
+}
+
+.nn-app .nn-icon-btn.nn-icon-btn.is-active,
+.nn-app .nn-icon-btn.nn-icon-btn.is-active:hover {
+	background: var(--color-primary-element-light);
+	color: var(--color-primary-element-light-text);
+	opacity: 1;
+}
+
+.nn-app .nn-icon-btn.nn-icon-btn.nn-icon-btn--danger:hover {
+	background: var(--color-error, #ffe7e7);
+	color: var(--color-text-error, #bf0000);
+}
+
+.nn-app button:focus-visible,
+.nn-app a:focus-visible,
+.nn-app [tabindex]:focus-visible,
+.nn-menu button:focus-visible,
+.nn-dialog button:focus-visible {
+	outline: 2px solid var(--color-main-text);
+	outline-offset: -2px;
+	box-shadow: 0 0 0 4px var(--color-main-background) inset;
+}
+
+.nn-app .nn-input {
+	width: 100%;
+	height: var(--nn-click);
+	margin: 0;
+	padding: 0 10px;
+	border: 1px solid var(--color-border-maxcontrast);
+	border-radius: var(--nn-radius);
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	font: inherit;
+}
+
+.nn-app .nn-input:focus {
+	border-color: var(--color-main-text);
+	box-shadow: 0 0 0 1px var(--color-main-text);
+	outline: none;
+}
+
+.nn-field-error {
+	margin: 4px 2px 0;
+	color: var(--color-text-error, #bf0000);
+	font-size: var(--font-size-small, 13px);
+}
+
+.nn-counter {
+	margin-inline-start: auto;
+	min-width: 22px;
+	padding: 0 7px;
+	border-radius: var(--border-radius-pill, 100px);
+	background: var(--color-background-dark);
+	color: var(--color-main-text);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 20px;
+	text-align: center;
+}
+
+.nn-badge {
+	padding: 0 6px;
+	border-radius: var(--border-radius-pill, 100px);
+	background: var(--color-background-dark);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+}
+
+.nn-spinner {
+	display: inline-block;
+	width: 24px;
+	height: 24px;
+	border: 2px solid var(--color-border-dark);
+	border-top-color: var(--color-main-text);
+	border-radius: 50%;
+	animation: nn-spin 0.8s linear infinite;
+}
+
+@keyframes nn-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.nn-spinner {
+		animation-duration: 2s;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Navigation column (NcAppNavigation look)                            */
+
+.nn-navigation {
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 var(--nn-nav-width);
+	width: var(--nn-nav-width);
+	min-height: 0;
+	background: var(--color-main-background-blur, var(--color-main-background));
+	backdrop-filter: var(--filter-background-blur, none);
+	border-inline-end: 1px solid var(--color-border);
+}
+
+.nn-navigation__header {
+	padding: calc(var(--nn-gap) * 2);
+}
+
+.nn-app .nn-new-note-btn.nn-new-note-btn {
+	width: 100%;
+	justify-content: flex-start;
+	padding-inline-start: 10px;
+}
+
+.nn-navigation__scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 calc(var(--nn-gap) * 2);
+}
+
+.nn-navigation__footer {
+	padding: calc(var(--nn-gap) * 2);
+}
+
+.nn-app .nn-nav-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--nn-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nn-nav-item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	border-radius: var(--nn-radius);
+}
+
+.nn-nav-item:hover {
+	background: var(--color-background-hover);
+}
+
+.nn-app .nn-nav-item__link.nn-nav-item__link,
+.nn-app .nn-settings-btn.nn-settings-btn {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex: 1 1 auto;
+	min-width: 0;
+	height: var(--nn-click);
+	padding: 0 10px;
+	border: none;
+	border-radius: var(--nn-radius);
+	background: transparent;
+	color: var(--color-main-text);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.nn-app .nn-settings-btn.nn-settings-btn {
+	width: 100%;
+	color: var(--color-text-maxcontrast);
+}
+
+.nn-app .nn-settings-btn.nn-settings-btn:hover {
+	background: var(--color-background-hover);
+	color: var(--color-main-text);
+}
+
+.nn-nav-item__link .nn-icon {
+	opacity: 0.8;
+}
+
+.nn-app .nn-nav-item__label {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: inherit;
+	font-weight: inherit;
+	color: inherit;
+	text-align: start;
+}
+
+.nn-nav-item--active,
+.nn-nav-item--active:hover {
+	background: var(--color-primary-element-light);
+}
+
+.nn-nav-item--active .nn-nav-item__link {
+	color: var(--color-primary-element-light-text);
+	font-weight: 600;
+}
+
+.nn-nav-item--active .nn-nav-item__link .nn-icon {
+	opacity: 1;
+}
+
+.nn-nav-item--active .nn-counter {
+	background: var(--color-main-background);
+}
+
+/* The notebook "…" button replaces the counter on hover/focus, the same
+ * way NcAppNavigationItem swaps its counter for its actions. */
+.nn-app .nn-nav-item__menu.nn-nav-item__menu {
+	position: absolute;
+	inset-inline-end: 0;
+	opacity: 0;
+}
+
+.nn-nav-item:hover .nn-nav-item__menu,
+.nn-nav-item:focus-within .nn-nav-item__menu,
+.nn-app .nn-nav-item__menu.nn-nav-item__menu.is-open {
+	opacity: 1;
+}
+
+.nn-notebook:hover .nn-counter,
+.nn-notebook:focus-within .nn-counter {
+	visibility: hidden;
+}
+
+@media (hover: none) {
+	.nn-app .nn-nav-item__menu.nn-nav-item__menu {
+		opacity: 0.7;
+	}
+
+	.nn-notebook .nn-counter {
+		margin-inline-end: 30px;
+	}
+}
+
+/* Notebook tree: each level indents by one chevron's width; every
+ * non-default notebook reserves the chevron slot so names line up. */
+.nn-notebook--nested {
+	padding-inline-start: calc(var(--nn-tree-depth, 0) * 18px);
+}
+
+.nn-app .nn-notebook-toggle.nn-notebook-toggle {
+	flex: 0 0 auto;
+	width: 22px;
+	min-width: 22px;
+	height: var(--nn-click);
+	min-height: 0;
+	margin-inline-end: -10px;
+	padding: 0;
+	border: none;
+	border-radius: var(--nn-radius);
+	background: transparent;
+	color: var(--color-text-maxcontrast);
+}
+
+.nn-app .nn-notebook-toggle.nn-notebook-toggle:hover {
+	color: var(--color-main-text);
+}
+
+.nn-notebook-toggle .nn-icon {
+	width: 18px;
+	height: 18px;
+}
+
+/* The default notebook has no chevron slot; shift it so its folder icon
+ * lines up with the top-level notebooks below it. */
+.nn-notebook:not(.nn-notebook--nested) .nn-nav-item__link {
+	padding-inline-start: 22px;
+}
+
+.nn-new-notebook-parent {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--color-text-maxcontrast);
+	font-size: var(--font-size-small, 13px);
+}
+
+.nn-new-notebook-parent[hidden] {
+	display: none;
+}
+
+.nn-notebook--drop-target,
+.nn-notebook--drop-target:hover {
+	background: var(--color-primary-element-light);
+	box-shadow: inset 0 0 0 2px var(--color-primary-element);
+}
+
+.nn-nav-caption {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 16px 0 4px;
+	padding-inline-start: 10px;
+}
+
+.nn-app .nn-nav-caption__text {
+	margin: 0;
+	color: var(--color-text-maxcontrast);
+	font-size: var(--font-size-small, 13px);
+	font-weight: 600;
+}
+
+.nn-new-notebook-form {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 8px;
+	padding: 8px;
+	border-radius: var(--nn-radius);
+	background: var(--color-background-hover);
+}
+
+.nn-new-notebook-row {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+}
+
+.nn-notebook-rename-form {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 0 4px 0 10px;
+}
+
+.nn-notebook-rename-form .nn-icon {
+	opacity: 0.8;
+}
+
+.nn-navigation-backdrop {
+	display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Note list column (NcAppContentList + NcListItem look)               */
+
+.nn-list-pane {
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 var(--nn-list-width);
+	width: var(--nn-list-width);
+	min-width: 0;
+	min-height: 0;
+	border-inline-end: 1px solid var(--color-border);
+	background: var(--color-main-background);
+}
+
+.nn-list-header {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 56px;
+	padding: 8px 8px 4px 12px;
+}
+
+.nn-app .nn-nav-toggle.nn-nav-toggle {
+	display: none;
+	margin-inline-start: -6px;
+}
+
+.nn-list-header__heading {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.nn-app .nn-list-header__title {
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--color-main-text);
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.nn-list-header__count {
+	color: var(--color-text-maxcontrast);
+	font-size: var(--font-size-small, 13px);
+	line-height: 1.3;
+}
+
+.nn-sync-status {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 12px 6px;
+	padding: 6px 10px;
+	border-radius: var(--nn-radius);
+	background: var(--color-warning, #ffeec5);
+	color: var(--color-warning-text, #664700);
+	font-size: var(--font-size-small, 13px);
+	font-weight: 600;
+}
+
+.nn-app:not(.nn-app--offline) .nn-sync-status {
+	background: var(--color-info, #d5f1fa);
+	color: var(--color-info-text, #0066ac);
+}
+
+.nn-note-list-item__location--pending {
+	color: var(--color-warning-text, #664700);
+}
+
+.nn-search {
+	position: relative;
+	display: flex;
+	align-items: center;
+	margin: 4px 12px 8px;
+	color: var(--color-text-maxcontrast);
+}
+
+.nn-search > .nn-icon {
+	position: absolute;
+	inset-inline-start: 10px;
+	pointer-events: none;
+}
+
+.nn-app .nn-search__input {
+	width: 100%;
+	height: var(--nn-click);
+	margin: 0;
+	padding: 0 34px 0 36px;
+	border: 1px solid transparent;
+	border-radius: var(--nn-radius);
+	background: var(--color-background-hover);
+	color: var(--color-main-text);
+	font: inherit;
+	appearance: none;
+}
+
+.nn-app .nn-search__input::-webkit-search-cancel-button {
+	display: none;
+}
+
+.nn-app .nn-search__input:focus {
+	border-color: var(--color-main-text);
+	background: var(--color-main-background);
+	outline: none;
+}
+
+.nn-app .nn-search__clear.nn-search__clear {
+	position: absolute;
+	inset-inline-end: 2px;
+	width: 30px;
+	height: 30px;
+}
+
+.nn-list-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 8px 16px;
+}
+
+.nn-list-loading {
+	display: flex;
+	justify-content: center;
+	padding: 48px 0;
+}
+
+.nn-list-group + .nn-list-group {
+	margin-top: 8px;
+}
+
+.nn-app .nn-list-group__title {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	margin: 0;
+	padding: 8px 8px 4px;
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	font-size: var(--font-size-small, 13px);
+	font-weight: 700;
+}
+
+.nn-app .nn-note-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nn-note-list-item {
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	padding: 8px 10px;
+	border-radius: var(--nn-radius);
+	cursor: pointer;
+	user-select: none;
+}
+
+/* Thin separators between rows, hidden next to the highlighted one -
+ * the Apple Notes list look. */
+.nn-note-list-item + .nn-note-list-item::before {
+	content: "";
+	position: absolute;
+	top: -1px;
+	inset-inline: 10px;
+	height: 1px;
+	background: var(--color-border);
+}
+
+.nn-note-list-item:hover::before,
+.nn-note-list-item:hover + .nn-note-list-item::before,
+.nn-note-list-item.nn-active::before,
+.nn-note-list-item.nn-active + .nn-note-list-item::before {
+	display: none;
+}
+
+.nn-note-list-item:hover {
+	background: var(--color-background-hover);
+}
+
+.nn-note-list-item.nn-active {
+	background: var(--color-primary-element-light);
+	color: var(--color-primary-element-light-text);
+}
+
+.nn-note-list-item__body {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.nn-note-list-item__title-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	padding-inline-end: 26px;
+}
+
+.nn-note-list-item__title-row .nn-icon {
+	color: var(--color-primary-element);
+}
+
+.nn-note-list-item.nn-active .nn-note-list-item__title-row .nn-icon {
+	color: inherit;
+}
+
+.nn-note-list-item__title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+}
+
+.nn-note-list-item__meta {
+	display: flex;
+	gap: 8px;
+	min-width: 0;
+	font-size: var(--font-size-small, 13px);
+}
+
+.nn-note-list-item__date {
+	flex: 0 0 auto;
+	color: var(--color-main-text);
+	opacity: 0.85;
+}
+
+.nn-note-list-item__preview {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--color-text-maxcontrast);
+}
+
+.nn-note-list-item.nn-active .nn-note-list-item__preview,
+.nn-note-list-item.nn-active .nn-note-list-item__location {
+	color: inherit;
+	opacity: 0.8;
+}
+
+.nn-note-list-item__location {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	margin-top: 2px;
+	color: var(--color-text-maxcontrast);
+	font-size: 12px;
+}
+
+.nn-note-list-item__location span:not(.nn-badge) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.nn-app .nn-note-menu-btn.nn-note-menu-btn {
+	position: absolute;
+	top: 4px;
+	inset-inline-end: 4px;
+	width: 30px;
+	height: 30px;
+	opacity: 0;
+}
+
+.nn-note-list-item:hover .nn-note-menu-btn,
+.nn-note-list-item:focus-within .nn-note-menu-btn,
+.nn-note-list-item.nn-active .nn-note-menu-btn,
+.nn-app .nn-note-menu-btn.nn-note-menu-btn.is-open {
+	opacity: 0.85;
+}
+
+@media (hover: none) {
+	.nn-app .nn-note-menu-btn.nn-note-menu-btn {
+		opacity: 0.6;
+	}
+}
+
+.nn-app--dragging .nn-note-list-item {
+	cursor: grabbing;
+}
+
+/* Compact density: one line per note, no preview. */
+.nn-density-compact .nn-note-list-item {
+	padding: 5px 10px;
+}
+
+.nn-density-compact .nn-note-list-item__body {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+}
+
+.nn-density-compact .nn-note-list-item__title-row {
+	flex: 1 1 auto;
+	padding-inline-end: 0;
+}
+
+.nn-density-compact .nn-note-list-item__preview,
+.nn-density-compact .nn-note-list-item__location {
+	display: none;
+}
+
+.nn-density-compact .nn-note-list-item__meta {
+	flex: 0 0 auto;
+	padding-inline-end: 26px;
+}
+
+.nn-app.nn-density-compact .nn-note-list-item .nn-note-menu-btn.nn-note-menu-btn {
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+.nn-list-resize-handle {
+	position: relative;
+	z-index: 2;
+	flex: 0 0 0;
+	width: 0;
+	cursor: col-resize;
+}
+
+.nn-list-resize-handle::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	inset-inline-start: -3px;
+	width: 6px;
+}
+
+.nn-list-resize-handle:hover::after,
+.nn-list-resize-handle.nn-active::after {
+	background: var(--color-primary-element);
+	opacity: 0.4;
+}
+
+/* ------------------------------------------------------------------ */
+/* Empty states (NcEmptyContent look)                                  */
+
+.nn-empty-content {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin: auto;
+	padding: 32px 24px;
+	text-align: center;
+	color: var(--color-main-text);
+}
+
+.nn-empty-content--compact {
+	margin: 32px auto 0;
+}
+
+.nn-empty-content__icon {
+	margin-bottom: 8px;
+	color: var(--color-text-maxcontrast);
+	opacity: 0.5;
+}
+
+.nn-app .nn-empty-content__title {
+	margin: 0;
+	color: inherit;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.nn-empty-content--compact .nn-empty-content__title {
+	font-size: 17px;
+}
+
+.nn-app .nn-empty-content__text {
+	max-width: 36ch;
+	margin: 0 0 8px;
+	color: var(--color-text-maxcontrast);
+}
+
+/* ------------------------------------------------------------------ */
+/* Editor pane                                                         */
+
+.nn-editor-pane {
+	container: nn-editor / inline-size;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+	background: var(--color-main-background);
+}
+
+.nn-editor-toolbar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 52px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--color-border);
+	background: var(--color-main-background);
+}
+
+.nn-toolbar__format {
+	display: flex;
+	align-items: center;
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.nn-toolbar__format::-webkit-scrollbar {
+	display: none;
+}
+
+.nn-toolbar__group {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	flex: 0 0 auto;
+}
+
+.nn-toolbar__group + .nn-toolbar__group::before {
+	content: "";
+	width: 1px;
+	height: 20px;
+	margin: 0 6px;
+	background: var(--color-border-dark);
+}
+
+.nn-toolbar__spacer {
+	flex: 1 1 auto;
+}
+
+.nn-app .nn-style-menu-btn.nn-style-menu-btn {
+	width: auto;
+	padding: 0 4px 0 7px;
+	gap: 0;
+}
+
+.nn-app .nn-editor-back.nn-editor-back {
+	display: none;
+}
+
+.nn-readonly-banner {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding: 0 10px;
+	border-radius: var(--border-radius-pill, 100px);
+	background: var(--color-background-dark);
+	color: var(--color-text-maxcontrast);
+	font-size: var(--font-size-small, 13px);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.nn-presence {
+	display: flex;
+	align-items: center;
+	padding-inline-end: 4px;
+}
+
+.nn-avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: 2px solid var(--color-main-background);
+	border-radius: 50%;
+	color: #fff;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.nn-avatar + .nn-avatar {
+	margin-inline-start: -8px;
+}
+
+.nn-editor-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	/* Room for an image's floating annotation toolbar (which sits above
+	   the image) whenever something scrolls itself into view. */
+	scroll-padding-top: 72px;
+	padding: 0 32px;
+	cursor: text;
+}
+
+.nn-editor-column {
+	display: flex;
+	flex-direction: column;
+	max-width: 760px;
+	min-height: 100%;
+	margin: 0 auto;
+	padding: 20px 0 30vh;
+}
+
+.nn-note-meta {
+	display: flex;
+	min-height: 26px;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 4px 12px;
+	margin-bottom: 20px;
+	color: var(--color-text-maxcontrast);
+	font-size: var(--font-size-small, 13px);
+	cursor: default;
+}
+
+.nn-pin-indicator {
+	display: inline-flex;
+	color: var(--color-primary-element);
+}
+
+.nn-app .nn-location-chip.nn-location-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 26px;
+	padding: 0 8px;
+	border: none;
+	border-radius: var(--border-radius-pill, 100px);
+	background: var(--color-background-hover);
+	color: var(--color-text-maxcontrast);
+	font-size: var(--font-size-small, 13px);
+	cursor: pointer;
+}
+
+.nn-app .nn-location-chip.nn-location-chip:hover:not(:disabled) {
+	background: var(--color-background-dark);
+	color: var(--color-main-text);
+}
+
+.nn-app .nn-location-chip.nn-location-chip:disabled {
+	cursor: default;
+	opacity: 1;
+}
+
+.nn-editor-mount {
+	flex: 1 1 auto;
+}
+
+.nn-editor-loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	margin: auto;
+	color: var(--color-text-maxcontrast);
+}
+
+/* Narrow editor panes fold the toolbar down to what fits - everything
+ * folded away stays reachable through the "Aa" menu. */
+@container nn-editor (max-width: 700px) {
+	.nn-toolbar__group--history {
+		display: none;
+	}
+}
+
+@container nn-editor (max-width: 600px) {
+	.nn-toolbar__group--lists {
+		display: none;
+	}
+}
+
+@container nn-editor (max-width: 500px) {
+	.nn-toolbar__group--marks {
+		display: none;
+	}
+
+	.nn-editor-toolbar {
+		gap: 0;
+		padding: 6px;
+	}
+
+	.nn-toolbar__group + .nn-toolbar__group::before {
+		margin: 0 3px;
+	}
+}
+
+/* Files dragged in from the desktop: the note pane (add to this note)
+ * and the list (new note) highlight, with a hint of what a drop does. */
+.nn-editor-pane--drop-target::after,
+.nn-list-pane--drop-target::after {
+	position: absolute;
+	inset: 6px;
+	z-index: 5;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	padding-bottom: 28px;
+	border: 2px dashed var(--color-primary-element);
+	border-radius: var(--border-radius-container, 12px);
+	background: color-mix(in srgb, var(--color-primary-element) 6%, transparent);
+	color: var(--color-primary-element-light-text);
+	font-weight: 600;
+	pointer-events: none;
+}
+
+.nn-editor-pane--drop-target::after {
+	content: "Drop to add to this note";
+}
+
+.nn-editor-pane--drop-target:not(.nn-editor-pane--has-note)::after,
+.nn-list-pane--drop-target::after {
+	content: "Drop to create a new note";
+}
+
+.nn-list-pane {
+	position: relative;
+}
+
+/* ------------------------------------------------------------------ */
+/* Menus, dialogs, toasts - appended to <body>, outside .nn-app        */
+
+.nn-menu {
+	position: fixed;
+	z-index: 10000;
+	display: flex;
+	flex-direction: column;
+	min-width: 200px;
+	max-width: min(320px, calc(100vw - 16px));
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
+	padding: 4px;
+	border-radius: var(--border-radius-large, 8px);
+	background: var(--color-main-background);
+	box-shadow: 0 1px 10px rgba(var(--color-box-shadow-rgb, 77, 77, 77), 0.35);
+	color: var(--color-main-text);
+	font-size: var(--default-font-size, 15px);
+	line-height: 1.4;
+}
+
+.nn-menu .nn-menu__item.nn-menu__item {
+	display: flex;
+	/* A long list (e.g. many notebooks in "Move to…") scrolls instead of
+	 * squashing its rows. */
+	flex-shrink: 0;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	height: var(--default-clickable-area, 34px);
+	margin: 0;
+	padding: 0 10px 0 8px;
+	border: none;
+	border-radius: var(--border-radius-element, 8px);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.nn-menu .nn-menu__item.nn-menu__item:hover,
+.nn-menu .nn-menu__item.nn-menu__item:focus-visible {
+	background: var(--color-background-hover);
+}
+
+.nn-menu .nn-menu__item.nn-menu__item[aria-checked="true"] {
+	font-weight: 600;
+}
+
+.nn-menu__label {
+	flex: 1 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.nn-menu__item .nn-icon {
+	opacity: 0.85;
+}
+
+.nn-menu__icon-spacer {
+	flex: 0 0 20px;
+}
+
+.nn-menu .nn-menu__item--danger {
+	color: var(--color-text-error, #bf0000);
+}
+
+.nn-menu .nn-menu__item--danger:hover {
+	background: var(--color-error, #ffe7e7);
+}
+
+.nn-menu .nn-menu__item--back {
+	color: var(--color-text-maxcontrast);
+}
+
+.nn-menu__separator {
+	flex-shrink: 0;
+	height: 1px;
+	margin: 4px 8px;
+	background: var(--color-border-dark);
+}
+
+.nn-dialog-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 10001;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.nn-dialog {
+	width: min(440px, 100%);
+	padding: 20px 20px 16px;
+	border-radius: var(--border-radius-container-large, 16px);
+	background: var(--color-main-background);
+	box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+	color: var(--color-main-text);
+}
+
+.nn-dialog .nn-dialog__title {
+	margin: 0 0 8px;
+	overflow-wrap: anywhere;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.nn-dialog .nn-dialog__message {
+	margin: 0 0 20px;
+	color: var(--color-text-maxcontrast);
+}
+
+.nn-dialog__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.nn-toasts {
+	position: fixed;
+	bottom: 20px;
+	left: 50%;
+	z-index: 10002;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.nn-toast {
+	max-width: min(480px, calc(100vw - 32px));
+	padding: 10px 16px;
+	border-radius: var(--border-radius-element, 8px);
+	background: var(--color-main-text, #222);
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+	color: var(--color-main-background, #fff);
+	font-size: 14px;
+	transition: opacity 0.3s;
+}
+
+.nn-toast--error {
+	background: var(--color-element-error, #c90000);
+	color: #fff;
+}
+
+.nn-toast--leaving {
+	opacity: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive: tablets get a navigation drawer; phones a single-pane   */
+/* list -> note drill-down (the Apple Notes / Evernote mobile model).  */
+
+@media (max-width: 1024px) {
+	.nn-app .nn-nav-toggle.nn-nav-toggle {
+		display: inline-flex;
+	}
+
+	.nn-navigation {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		z-index: 20;
+		width: min(var(--nn-nav-width), 85vw);
+		background: var(--color-main-background);
+		border-inline-end: none;
+		box-shadow: var(--nn-shadow);
+		transform: translateX(-105%);
+		transition: transform 0.2s ease;
+		visibility: hidden;
+	}
+
+	[dir="rtl"] .nn-navigation {
+		transform: translateX(105%);
+	}
+
+	.nn-app--nav-open .nn-navigation {
+		transform: none;
+		visibility: visible;
+	}
+
+	.nn-app--nav-open .nn-navigation-backdrop {
+		position: absolute;
+		inset: 0;
+		z-index: 19;
+		display: block;
+		background: rgba(0, 0, 0, 0.3);
+	}
+}
+
+@media (max-width: 720px) {
+	.nn-list-pane {
+		flex: 1 1 auto;
+		width: 100%;
+		border-inline-end: none;
+	}
+
+	.nn-list-resize-handle {
+		display: none;
+	}
+
+	.nn-editor-pane {
+		display: none;
+	}
+
+	.nn-app--show-editor .nn-list-pane {
+		display: none;
+	}
+
+	.nn-app--show-editor .nn-editor-pane {
+		display: flex;
+	}
+
+	.nn-app .nn-editor-back.nn-editor-back {
+		display: inline-flex;
+	}
+
+	.nn-editor-toolbar {
+		gap: 2px;
+		padding: 6px;
+	}
+
+	.nn-editor-body {
+		padding: 0 16px;
+	}
+
+	.nn-editor-column {
+		padding-top: 12px;
+	}
+
+	.nn-note-list-item {
+		padding-block: 10px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.nn-navigation {
+		transition: none;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Note content typography inside the app (the shared .ProseMirror    */
+/* rules in style.css also apply to the Viewer and public shares).    */
+
+.nn-editor-column .ProseMirror {
+	max-width: none;
+	min-height: 60vh !important;
+	font-size: 16px;
+	line-height: 1.6;
+}
+
+.nn-editor-column .ProseMirror > p,
+.nn-editor-column .ProseMirror blockquote > p {
+	margin: 0 0 0.35em;
+}
+
+.nn-editor-column .ProseMirror li {
+	margin: 0.1em 0;
+}
+
+/* Apple Notes-style: the first line is the note's title, so it looks like one. */
+.nn-editor-column .ProseMirror > p:first-child {
+	margin-bottom: 0.4em;
+	font-size: 1.75em;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.nn-editor-column .ProseMirror > h1:first-child {
+	font-size: 1.75em;
+}
+
+/* Placeholder for a brand-new, empty note. */
+.nn-editor-column .ProseMirror > p:first-child:last-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+	content: "Title";
+	float: left;
+	height: 0;
+	color: var(--color-text-maxcontrast);
+	opacity: 0.6;
+	pointer-events: none;
+}
+
+.nn-editor-column .ProseMirror a {
+	color: var(--color-primary-element);
+	text-decoration: underline;
+}
+
+.nn-editor-column .ProseMirror ul[data-type="taskList"] li {
+	align-items: flex-start;
+}
+
+.nn-editor-column .ProseMirror ul[data-type="taskList"] li > label {
+	display: flex;
+	align-items: center;
+	height: 1.6em;
+}
+
+.nn-editor-column .ProseMirror ul[data-type="taskList"] input[type="checkbox"] {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--color-primary-element);
+	cursor: pointer;
+}
+
+.nn-editor-column .ProseMirror table {
+	border-radius: var(--nn-radius);
+}
+
+.nn-editor-column .ProseMirror .selectedCell::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--color-primary-element-light);
+	opacity: 0.5;
+	pointer-events: none;
+}
+
+.nn-editor-column .ProseMirror hr {
+	margin: 1em 0;
+	border: none;
+	border-top: 1px solid var(--color-border-dark);
+}
+
+/* Native app (iPhone/iPad): scrolling areas clear the home indicator. */
+.nn-native .nn-list-body {
+	padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.nn-native .nn-navigation__footer {
+	padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}

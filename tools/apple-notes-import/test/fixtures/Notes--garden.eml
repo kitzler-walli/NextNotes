@@ -1,0 +1,39 @@
+From: Test User <test@localhost>
+X-Uniform-Type-Identifier: com.apple.mail-note
+Mime-Version: 1.0 (Mac OS X Notes 4.11 \(3100\))
+Date: Wed, 5 Jun 2024 07:00:00 +0200
+X-Mail-Created-Date: Mon, 3 Jun 2024 09:15:00 +0200
+Subject: Garden photo
+X-Universally-Unique-Identifier: 8F1C2A4B-0000-4000-8000-000000000002
+Message-Id: <8F1C2A4B-0000-4000-8000-000000000002@localhost>
+Content-Type: multipart/related;
+	type="text/html";
+	boundary="Apple-Mail=_A1"
+
+--Apple-Mail=_A1
+Content-Transfer-Encoding: 7bit
+Content-Type: text/html;
+	charset=us-ascii
+
+<html><head></head><body><div>Garden photo</div><div><br></div><div>Tomatoes this year:</div><div><img apple-inline="yes" id="A1B2" src="cid:4E6A8C1D-IMG@localhost"></div><div>Looks good.</div></body></html>
+--Apple-Mail=_A1
+Content-Transfer-Encoding: base64
+Content-Disposition: inline;
+	filename=tomatoes.png
+Content-Type: image/png;
+	name="tomatoes.png"
+Content-Id: <4E6A8C1D-IMG@localhost>
+
+iVBORw0KGgoAAAANSUhEUgAAASwAAADICAIAAADdvUsCAAACRklEQVR4nO3TMQ0AMAzAsGIapoEt
+rMHIMUsGkCez9wChyQvgcyaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKI
+mRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQ
+YiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGIm
+hJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSY
+CSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkh
+ZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZC
+iJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZ
+EGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBi
+JoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaE
+mAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSH2AH3YggHv/MA2
+AAAAAElFTkSuQmCC
+--Apple-Mail=_A1--

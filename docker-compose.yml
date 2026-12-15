@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    volumes:
+      - nextnotes_db_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: nextcloud_dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  nextcloud:
+    image: nextcloud:35-apache
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # No published port: the reverse-proxy service is the only public
+    # entrypoint now (see its comment below). Other containers still reach
+    # this one directly via the "nextcloud" service hostname.
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: nextcloud_dev
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: admin_dev_password
+      # "nextcloud" (the Docker service hostname) is needed too: the
+      # sync-server calls back into this container via that hostname for
+      # the internal bundle endpoint (see InternalBundleController).
+      # "localhost:8180" is the reverse-proxy's public origin.
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost nextcloud
+      NEXTNOTES_SHARED_SECRET: dev_shared_secret_change_me
+      # Path-only and same-origin: the browser resolves this against its
+      # own location (see wsUrl.ts), and the reverse-proxy service routes
+      # this path to the sync-server (see docker/reverse-proxy/nginx.conf).
+      # No CSP connect-src exception is needed since it's same-origin.
+      NEXTNOTES_COLLAB_WS_URL: /hocuspocus
+    volumes:
+      - nextnotes_files:/var/www/html
+      - ./nextcloud-app:/var/www/html/custom_apps/nextnotes
+      - ./docker/nextcloud-hooks/post-installation:/docker-entrypoint-hooks.d/post-installation
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/status.php"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  sync-server:
+    build:
+      context: .
+      dockerfile: sync-server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    # No published port: only the reverse-proxy and other containers on
+    # the compose network can reach this directly now.
+    environment:
+      PORT: "1234"
+      NEXTCLOUD_INTERNAL_URL: http://nextcloud
+      NEXTNOTES_SHARED_SECRET: dev_shared_secret_change_me
+      # How often a live connection's permission is re-checked against
+      # Nextcloud (catches a mid-session share revocation/downgrade - see
+      # NextcloudAuth.connected()). Short here so this is actually
+      # observable in dev; production should use a much larger value
+      # (minutes, not seconds) matching the plan's original ~5min guidance.
+      NEXTNOTES_RECHECK_INTERVAL_MS: "15000"
+
+  reverse-proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    ports:
+      - "8180:80"
+    volumes:
+      - ./docker/reverse-proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  nextnotes_db_data:
+  nextnotes_files:

@@ -1,0 +1,59 @@
+# On a v* tag: builds the Nextcloud app archive and the sync server image
+# and publishes both - the archive as a GitHub release asset (the download
+# link for the Nextcloud App Store), the image on GitHub's container
+# registry (ghcr.io/kitzler-walli/nextnotes-sync-server).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Actions are pinned to commits; Dependabot (.github/dependabot.yml) keeps
+# them current. Each job gets only the permission it needs.
+permissions: {}
+
+jobs:
+  app-archive:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Tag must match the app version
+        run: |
+          APP_VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' nextcloud-app/appinfo/info.xml | head -1)
+          test "$GITHUB_REF_NAME" = "v$APP_VERSION" || { echo "Tag $GITHUB_REF_NAME does not match <version>$APP_VERSION</version>"; exit 1; }
+      - run: scripts/package-nextcloud-app.sh
+      - name: Publish the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/nextnotes-*.tar.gz --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md."
+
+  sync-server-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: sync-server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/kitzler-walli/nextnotes-sync-server:${{ github.ref_name }}
+            ghcr.io/kitzler-walli/nextnotes-sync-server:latest

@@ -1,0 +1,25 @@
+{
+	"name": "nextnotes/nextnotes",
+	"description": "NextNotes - a Nextcloud-native WYSIWYG note app",
+	"license": "AGPL-3.0-or-later",
+	"require": {
+		"php": ">=8.1"
+	},
+	"require-dev": {
+		"phpunit/phpunit": "^11.5"
+	},
+	"autoload": {
+		"psr-4": {
+			"OCA\\NextNotes\\": "lib/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"OCA\\NextNotes\\Tests\\": "tests/"
+		}
+	},
+	"config": {
+		"sort-packages": true,
+		"optimize-autoloader": true
+	}
+}

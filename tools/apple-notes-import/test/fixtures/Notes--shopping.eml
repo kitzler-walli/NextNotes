@@ -1,0 +1,13 @@
+From: Test User <test@localhost>
+X-Uniform-Type-Identifier: com.apple.mail-note
+Mime-Version: 1.0 (Mac OS X Notes 4.11 \(3100\))
+Date: Tue, 4 Jun 2024 18:30:00 +0200
+X-Mail-Created-Date: Mon, 3 Jun 2024 09:15:00 +0200
+Subject: Shopping list
+X-Universally-Unique-Identifier: 8F1C2A4B-0000-4000-8000-000000000001
+Message-Id: <8F1C2A4B-0000-4000-8000-000000000001@localhost>
+Content-Transfer-Encoding: quoted-printable
+Content-Type: text/html;
+	charset=utf-8
+
+<html><head></head><body style=3D"word-wrap: break-word; -webkit-nbsp-mode: space; line-break: after-white-space;"><div><b><span style=3D"font-size: 24px;">Shopping list</span></b></div><div><br></div><div>For the <i>weekend</i> and <u>Monday</u> - =C3=A4pfel included.</div><ul><li>Milk</li><li>Bread <b>fresh</b></li></ul><ol><li>First</li><li>Second</li></ol><div><strike>Old item</strike></div><div>See <a href=3D"https://example.org/recipes">https://example.org/recipes</a></div></body></html>

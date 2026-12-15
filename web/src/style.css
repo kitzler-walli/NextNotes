@@ -1,0 +1,1119 @@
+/* Applies everywhere a Tiptap editor mounts (standalone app, Files-app
+   Viewer, public share view) so sizing/wrapping stays consistent instead
+   of only being scoped to the standalone app's own wrapper markup.
+   !important is load-bearing here, not decorative: Nextcloud's own global
+   core/css/inputs.css ships `div[contenteditable=true] { width: 130px;
+   min-height: ...; border: 2px solid ...; padding: 0 12px; }`, styling
+   for generic single-line inline-edit fields elsewhere in Nextcloud's own
+   UI. That selector's specificity (one element + one attribute) beats a
+   plain `.ProseMirror` class selector regardless of stylesheet order, so
+   without !important here a rich text editor's whole content area was
+   being silently clamped to a 130px-wide, single-line-styled input box -
+   the exact "tiny editor" symptom this file used to be blamed for being
+   only a flex-layout bug (`.nn-layout` above genuinely had one too, but
+   fixing only that left this still in effect). */
+.ProseMirror {
+	min-height: 200px !important;
+	/* !important: this is the exact same trap as the file-level comment
+	   above describes, just a different declaration on the same
+	   Nextcloud selector - `textarea, div[contenteditable="true"] {
+	   padding: 12px; height: auto; }` also ships in that global
+	   stylesheet, and its `height: auto` silently wins over a plain
+	   `height: 100%` here, so a short note's editable area only ever grew
+	   to fit its own content (down to the min-height floor above) rather
+	   than filling - and being clickable across - the rest of the pane. */
+	height: 100% !important;
+	width: 100% !important;
+	max-width: 700px;
+	box-sizing: border-box;
+	outline: none !important;
+	border: 0 !important;
+	padding: 0 !important;
+	overflow-wrap: break-word;
+	word-break: break-word;
+}
+
+/* Same Nextcloud-global-CSS specificity trap as above, different rule:
+   core/css/inputs.css also ships `div[contenteditable=false] { opacity:
+   .5; background-color: var(--color-background-dark); color:
+   var(--color-text-maxcontrast); ... }`, meant for a muted-looking
+   disabled form field elsewhere in Nextcloud's own UI. Applied to a
+   read-only note's actual reading content, it made the text look
+   washed-out and half-legible rather than just non-editable. */
+.ProseMirror[contenteditable="false"] {
+	cursor: default;
+	opacity: 1 !important;
+	background: var(--color-main-background, #fff) !important;
+	color: var(--color-main-text, #222) !important;
+}
+
+/* Nextcloud's global core/css/server.css ships a browser-reset-style rule
+   targeting raw elements (`em { font-style: normal; color:
+   var(--color-text-maxcontrast) }`, plus a `margin: 0; padding: 0; border:
+   0` reset on `ol, ul, li, em, img, …`), meant to neutralize inherited
+   styling on Nextcloud's own chrome. Applied inside the editor's actual
+   content, it silently undid italic (leaving "italicized" text upright and
+   grey) and zeroed out list markers/indentation entirely. */
+.ProseMirror em {
+	font-style: italic;
+	color: inherit;
+}
+
+/* h1 is zeroed to 100% font-size by the same global reset (no distinct
+   size of its own at all, unlike h2-h6 which at least get one, just not
+   one this app wants inside a note body), and blockquote/pre/code are
+   zeroed to no margin/padding/border whatsoever - all four need real
+   styling here, not just override-fighting, since the note editor didn't
+   render any of these node types before this toolbar phase. */
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3 {
+	font-weight: 700;
+	line-height: 1.25;
+	color: inherit;
+}
+
+.ProseMirror h1 {
+	margin: 0.6em 0 0.3em;
+	font-size: 1.6em;
+}
+
+.ProseMirror h2 {
+	margin: 0.5em 0 0.25em;
+	font-size: 1.3em;
+}
+
+.ProseMirror h3 {
+	margin: 0.4em 0 0.2em;
+	font-size: 1.1em;
+	font-weight: 600;
+}
+
+.ProseMirror > h1:first-child,
+.ProseMirror > h2:first-child,
+.ProseMirror > h3:first-child {
+	margin-top: 0;
+}
+
+.ProseMirror blockquote {
+	margin: 0.5em 0;
+	padding: 2px 0 2px 12px;
+	border-left: 3px solid var(--color-border-dark, #949494);
+	color: var(--color-text-maxcontrast, #767676);
+}
+
+.ProseMirror blockquote p {
+	margin: 0;
+}
+
+.ProseMirror pre {
+	margin: 0.5em 0;
+	padding: 10px 12px;
+	overflow-x: auto;
+	border-radius: var(--border-radius, 4px);
+	background: var(--color-background-dark, #ededed);
+	color: var(--color-main-text, #222);
+}
+
+.ProseMirror pre code {
+	font-family: var(--font-face-monospace, monospace);
+	font-size: 0.9em;
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+	padding-left: 1.5em;
+	margin: 0.5em 0;
+}
+
+.ProseMirror ul {
+	list-style-type: disc;
+}
+
+.ProseMirror ol {
+	list-style-type: decimal;
+}
+
+.ProseMirror li {
+	margin: 0.15em 0;
+}
+
+/* Tiptap wraps each list item's text in its own <p> - without this the
+   global paragraph-spacing rules elsewhere would double up with the <li>
+   margin above. */
+.ProseMirror li > p {
+	margin: 0;
+}
+
+/* Tiptap's TaskItem renders <li data-checked><label><input type=checkbox>
+   </label><div>content</div></li> inside a <ul data-type="taskList"> -
+   none of the .ProseMirror ul rules above should apply the bullet-list
+   look to it. */
+.ProseMirror ul[data-type="taskList"] {
+	padding-left: 0;
+	list-style: none;
+}
+
+.ProseMirror ul[data-type="taskList"] li {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.ProseMirror ul[data-type="taskList"] li > label {
+	user-select: none;
+}
+
+.ProseMirror ul[data-type="taskList"] li > div {
+	flex: 1;
+	min-width: 0;
+}
+
+.ProseMirror ul[data-type="taskList"] li > div > p {
+	margin: 0;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div {
+	color: var(--color-text-maxcontrast, #767676);
+	text-decoration: line-through;
+}
+
+.ProseMirror table {
+	border-collapse: collapse;
+	table-layout: fixed;
+	width: 100%;
+	margin: 0.75em 0;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+	position: relative;
+	min-width: 80px;
+	padding: 6px 8px;
+	border: 1px solid var(--color-border, #dbdbdb);
+	vertical-align: top;
+}
+
+.ProseMirror th {
+	background: var(--color-background-hover, #f5f5f5);
+	font-weight: 600;
+	text-align: left;
+}
+
+.ProseMirror th > p,
+.ProseMirror td > p {
+	margin: 0;
+}
+
+/* Small icon button used by the image text-label mini toolbar (B/I/U/S). */
+.nn-annotated-image .nn-toolbar-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	min-width: 28px;
+	min-height: 28px;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--border-radius-element, 8px);
+	background: none;
+	color: var(--color-main-text, #222);
+	font-size: 14px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.nn-annotated-image .nn-toolbar-icon-btn:hover {
+	background: var(--color-background-hover, #f0f0f0);
+}
+
+.nn-annotated-image .nn-toolbar-icon-btn.is-active,
+.nn-annotated-image .nn-toolbar-icon-btn.is-active:hover {
+	background: var(--color-primary-element-light, #e5eff5);
+	color: var(--color-primary-element-light-text, #00293f);
+}
+
+/* Thin vertical separator between groups of the annotation toolbars. */
+.nn-editor-toolbar__divider {
+	width: 1px;
+	align-self: stretch;
+	margin: 4px;
+	background: var(--color-border-dark, #dbdbdb);
+}
+
+/* annotatedImage node: image + shape annotation layer, all sized to the
+   image's rendered box so normalized (0-1) coordinates stay correct at
+   any display size. Width itself is set inline per-node (see
+   AnnotatedImageView.ts's applySize()) from the node's own displayWidth
+   attr, defaulting to the image's natural size - max-width here is only a
+   safety cap so a large original or a manually-resized width can never
+   overflow the editor on a narrow viewport. */
+.nn-annotated-image {
+	position: relative;
+	/* Not inline-block: at a narrow displayWidth (e.g. 1/4 size) an
+	   inline-block box can end up sitting side-by-side with a following
+	   image if both fit on the same line, which let the first image's
+	   own mini-toolbar visually overlap the second - block keeps every
+	   inserted image on its own line, like every other block-level node
+	   in this document (paragraphs, lists, …), while the explicit pixel
+	   width set below still renders it at less than full editor width. */
+	display: block;
+	max-width: 100%;
+	margin: 12px 0;
+	box-sizing: border-box;
+}
+
+/* Same Nextcloud-global-CSS specificity trap documented above for
+   .ProseMirror/.ProseMirror[contenteditable=false]: core/css/inputs.css's
+   combined form-control selector list also matches
+   `div[contenteditable="false"]` (this node view's own root element,
+   since annotated images are non-editable atoms) with `width: 130px`,
+   `padding: 7px 6px`, a visible border, and `opacity: .5` - collapsing
+   every inserted image down to a ~116px washed-out thumbnail with no
+   relation to its actual size, regardless of displayWidth. */
+.nn-annotated-image[contenteditable="false"] {
+	/* Not !important: AnnotatedImageView.ts sets an explicit inline
+	   `width` per-node from the node's displayWidth attr, and an inline
+	   style already beats this selector's specificity on its own - adding
+	   !important here would instead beat the inline style and make every
+	   image render at its default "auto" width no matter what the user
+	   resized it to. */
+	width: auto;
+	max-width: 100% !important;
+	padding: 0 !important;
+	border: 0 !important;
+	opacity: 1 !important;
+	background: none !important;
+	color: inherit !important;
+}
+
+/* Hidden until the image is "selected" (see setSelected() in
+   AnnotatedImageView.ts - a click anywhere on the node reveals it,
+   clicking elsewhere hides it again), and floats above the image via
+   absolute positioning against .nn-annotated-image's own `position:
+   relative` rather than sitting inline in the note's own flow - it used
+   to permanently reserve vertical space for every image whether or not
+   anyone was about to annotate it. flex-wrap: wrap + flex-shrink: 0 on the
+   buttons themselves (rather than the default shrink-to-fit) still guards
+   against a button's own text getting squeezed below its natural width
+   and broken into vertical letter stacks (combined with .ProseMirror's
+   inherited `word-break: break-word`) if the toolbar ever does need to
+   wrap at a very narrow displayWidth. */
+.nn-annotated-image__toolbar {
+	display: none;
+	position: absolute;
+	left: 0;
+	bottom: 100%;
+	/* Above the inline text editor and its B/I/U/S bar (z-index 10/11,
+	   same stacking context) - a style bar popover opened while typing a
+	   label drops down over the image and must not end up underneath. */
+	z-index: 15;
+	/* Sized to its own content, not the image's width - a small image
+	   would otherwise squeeze both rows into several wrapped lines. */
+	width: max-content;
+	max-width: min(640px, calc(100vw - 32px));
+	box-sizing: border-box;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 6px;
+	padding: 4px;
+	background: var(--color-main-background, #fff);
+	border: none;
+	border-radius: var(--border-radius-large, 8px);
+	box-shadow: 0 1px 10px rgba(var(--color-box-shadow-rgb, 77, 77, 77), 0.35);
+}
+
+.nn-annotated-image.nn-selected .nn-annotated-image__toolbar {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.nn-annotated-image__toolbar-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+
+/* The style bar (see StyleBar.ts) - a second row under the tool buttons,
+   showing the controls for the active tool or selected shape, and hidden
+   (via the `hidden` attribute) when neither applies. */
+.nn-annotation-style-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	padding-top: 4px;
+	border-top: 1px solid var(--color-border, #dbdbdb);
+}
+
+.nn-annotation-style-bar[hidden] {
+	display: none;
+}
+
+.nn-annotation-style-bar__control {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.nn-annotation-style-bar .nn-annotated-image__mode-btn {
+	width: 32px;
+	min-width: 32px;
+}
+
+.nn-annotation-style-bar__color-icon {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.nn-annotation-style-bar__color-bar {
+	display: block;
+	width: 16px;
+	height: 4px;
+	border-radius: 2px;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.nn-annotation-style-bar__text-icon {
+	font-size: 12px;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.nn-annotation-style-bar__popover {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 20;
+	margin-top: 4px;
+	padding: 6px;
+	background: var(--color-main-background, #fff);
+	border: 1px solid var(--color-border, #dbdbdb);
+	border-radius: var(--border-radius-large, 8px);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+	color: var(--color-main-text, #222);
+}
+
+.nn-annotation-style-bar__popover--list {
+	display: flex;
+	flex-direction: column;
+	min-width: 150px;
+}
+
+/* Same Nextcloud button-reset specificity/min-height trap documented on
+   .nn-annotated-image__mode-btn below. */
+.nn-annotation-style-bar__popover .nn-annotation-style-bar__option {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: 5px 8px;
+	text-align: left;
+	white-space: nowrap;
+	cursor: pointer;
+	border: none;
+	border-radius: var(--border-radius, 4px);
+	background: none;
+	color: var(--color-main-text, #222);
+	font-size: 13px;
+	font-weight: normal;
+}
+
+.nn-annotation-style-bar__option:hover {
+	background: var(--color-background-hover, #f0f0f0);
+}
+
+.nn-annotation-style-bar__popover .nn-annotation-style-bar__option.is-active {
+	background: var(--color-primary-element-light, #e6f0f5);
+	font-weight: 600;
+}
+
+.nn-annotation-style-bar__option-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	flex-shrink: 0;
+}
+
+.nn-annotation-style-bar__swatches {
+	display: grid;
+	grid-template-columns: repeat(6, 24px);
+	gap: 5px;
+}
+
+.nn-annotation-style-bar__swatches .nn-annotation-style-bar__swatch {
+	width: 24px;
+	height: 24px;
+	min-width: 24px;
+	min-height: 24px;
+	margin: 0;
+	padding: 0;
+	cursor: pointer;
+	border: 1px solid rgba(0, 0, 0, 0.2);
+	border-radius: 50%;
+}
+
+.nn-annotation-style-bar__swatch.is-active {
+	outline: 2px solid var(--color-primary-element, #00679e);
+	outline-offset: 2px;
+}
+
+/* "None": white with a red diagonal slash. */
+.nn-annotation-style-bar__swatch.is-none,
+.nn-annotation-style-bar__color-bar.is-none {
+	background: linear-gradient(to top right, #fff calc(50% - 1.5px), #e53935 calc(50% - 1px), #e53935 calc(50% + 1px), #fff calc(50% + 1.5px)) !important;
+}
+
+.nn-annotation-style-bar__custom {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 8px;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.nn-annotation-style-bar__custom input[type="color"] {
+	width: 40px;
+	height: 24px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	cursor: pointer;
+	border: 1px solid var(--color-border, #dbdbdb);
+	border-radius: var(--border-radius, 4px);
+	background: none;
+}
+
+.nn-annotation-style-bar__opacity {
+	display: flex;
+	gap: 4px;
+	margin-top: 8px;
+}
+
+.nn-annotation-style-bar__opacity .nn-annotation-style-bar__opacity-option {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 3px 0;
+	cursor: pointer;
+	border: 1px solid var(--color-border, #dbdbdb);
+	border-radius: var(--border-radius, 4px);
+	background: var(--color-main-background, #fff);
+	color: var(--color-main-text, #222);
+	font-size: 11px;
+}
+
+.nn-annotation-style-bar__opacity .nn-annotation-style-bar__opacity-option.is-active {
+	background: var(--color-primary-element, #00679e);
+	border-color: var(--color-primary-element, #00679e);
+	color: var(--color-primary-element-text, #fff);
+}
+
+.nn-annotated-image__size-menu-wrapper {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.nn-annotated-image__size-menu {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 10;
+	display: none;
+	flex-direction: column;
+	min-width: 130px;
+	margin-top: 2px;
+	padding: 4px;
+	background: var(--color-main-background, #fff);
+	border: 1px solid var(--color-border, #dbdbdb);
+	border-radius: var(--border-radius, 4px);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* Same Nextcloud button-reset specificity/min-height trap as
+   .nn-annotated-image__mode-btn above - width: auto from server.css would
+   otherwise shrink each option to its own text width instead of filling
+   the dropdown. */
+.nn-annotated-image__size-menu .nn-annotated-image__size-option {
+	width: 100%;
+	min-height: 0;
+	padding: 6px 10px;
+	text-align: left;
+	cursor: pointer;
+	border: none;
+	border-radius: var(--border-radius, 4px);
+	background: none;
+	color: var(--color-main-text, #222);
+	font-size: 13px;
+}
+
+.nn-annotated-image__size-option:hover {
+	background: var(--color-background-hover, #f0f0f0);
+}
+
+/* Fixed-size square icon buttons - icon-only (see AnnotatedImageView.ts),
+   so every button in this row is identically sized regardless of label
+   length, and small enough to fit a growing set of annotation tools
+   without the toolbar dominating the image.
+   Doubly-qualified selector (not just .nn-annotated-image__mode-btn) and
+   explicit min-width/min-height: Nextcloud's global core/css/server.css
+   ships `button:not(.button-vue, [class^="vs__"]) { width: auto;
+   min-height: var(--default-clickable-area) (34px); padding: ... }`,
+   which both out-specifies a single-class selector ((0,1,1) beats (0,1,0))
+   and - even once out-specified on width/padding - still wins on
+   min-height alone, since min-height acts as a floor over a smaller
+   explicit height rather than being overridden by it. */
+.nn-annotated-image__toolbar .nn-annotated-image__mode-btn {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	min-width: 32px;
+	min-height: 32px;
+	margin: 0;
+	padding: 0;
+	font-size: 13px;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	border: none;
+	border-radius: var(--border-radius-element, 8px);
+	background: transparent;
+	color: var(--color-main-text, #222);
+}
+
+.nn-annotated-image__toolbar .nn-annotated-image__mode-btn:hover:not(:disabled) {
+	background: var(--color-background-hover, #f5f5f5);
+}
+
+.nn-annotated-image__toolbar .nn-annotated-image__mode-btn.is-active,
+.nn-annotated-image__toolbar .nn-annotated-image__mode-btn.is-active:hover {
+	background: var(--color-primary-element-light, #e5eff5);
+	color: var(--color-primary-element-light-text, #00293f);
+}
+
+.nn-annotated-image__mode-btn:disabled {
+	cursor: default;
+	opacity: 0.4;
+}
+
+.nn-annotated-image__toolbar .nn-annotated-image__mode-btn--danger:hover:not(:disabled) {
+	background: var(--color-error, #ffe7e7);
+	color: var(--color-text-error, #bf0000);
+}
+
+.nn-annotated-image__wrapper {
+	position: relative;
+	width: 100%;
+	max-width: 100%;
+	overflow: hidden;
+	border-radius: var(--border-radius, 4px);
+}
+
+.nn-annotated-image__img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.nn-annotation-layer {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	/* Explicitly focused on every pointerdown (see handlePointerDown() in
+	   AnnotationLayer.ts, needed so Delete/Backspace target the right
+	   thing) - no visible focus ring wanted for that, since it's not a
+	   normal tab-navigable control. */
+	outline: none;
+}
+
+/* Drag-to-resize handle, bottom-right corner - hidden until the image is
+   hovered or selected so it doesn't clutter every image all the time. */
+.nn-annotated-image__resize-handle {
+	position: absolute;
+	right: 2px;
+	bottom: 2px;
+	z-index: 3;
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--color-main-background, #fff);
+	border-radius: 3px;
+	background: var(--color-primary-element, #00679e);
+	cursor: nwse-resize;
+	opacity: 0;
+	transition: opacity 0.1s;
+}
+
+.nn-annotated-image:hover .nn-annotated-image__resize-handle,
+.nn-annotated-image.ProseMirror-selectednode .nn-annotated-image__resize-handle {
+	opacity: 1;
+}
+
+/* Hidden while a shape is selected - see onSelectionChange in
+   AnnotatedImageView.ts. */
+.nn-annotated-image__wrapper.nn-shape-selected .nn-annotated-image__resize-handle {
+	display: none;
+}
+
+.nn-annotation-layer {
+	touch-action: none;
+	/* Paint order: the layer sits above the plain <img> beneath it, and
+	   below the text shape editor overlay/resize handle (see their own
+	   z-index) which both need to intercept pointer events ahead of it
+	   while active. */
+	z-index: 1;
+}
+
+.nn-annotated-image__wrapper.nn-mode-drawing .nn-annotation-layer {
+	cursor: crosshair;
+}
+
+.nn-annotation-shape {
+	cursor: default;
+}
+
+.nn-annotated-image__wrapper:not(.nn-mode-drawing) .nn-annotation-shape {
+	cursor: move;
+}
+
+.nn-annotation-selection-outline {
+	fill: none;
+	stroke: var(--color-primary-element, #00679e);
+	stroke-width: 0.004;
+	stroke-dasharray: 0.012 0.008;
+	pointer-events: none;
+}
+
+/* Resize/endpoint grips on the selected shape (see buildHandle() in
+   AnnotationLayer.ts). */
+.nn-annotation-handle {
+	fill: #fff;
+	stroke: var(--color-primary-element, #00679e);
+	stroke-width: 0.005;
+}
+
+.nn-annotation-handle--nw,
+.nn-annotation-handle--se {
+	cursor: nwse-resize;
+}
+
+.nn-annotation-handle--ne,
+.nn-annotation-handle--sw {
+	cursor: nesw-resize;
+}
+
+.nn-annotation-handle--start,
+.nn-annotation-handle--end {
+	cursor: crosshair;
+}
+
+/* A static (read-only, public-share) rendering of the same shapes -
+   never interactive, so no cursor/selection styling applies. */
+.nn-annotation-layer--static .nn-annotation-shape {
+	cursor: default;
+}
+
+/* A text shape's rendered content (see renderShape.ts's "text" case) -
+   the <div> inside its <foreignObject>. Sizing/color/font-size are all set
+   inline per-shape in JS; this just keeps long unbroken text from
+   overflowing its box instead of wrapping within it. */
+.nn-annotation-shape__text {
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	/* Must match .nn-text-shape-editor's padding, so a label doesn't shift
+	   when its editor closes. */
+	padding: 0.1em 0.2em;
+	overflow: hidden;
+	line-height: 1.15;
+	white-space: normal;
+	overflow-wrap: break-word;
+	/* Not pointer-events: none - this div needs to stay the actual click
+	   target so AnnotationLayer's own pointerdown/dblclick handlers (which
+	   look up the shape via closest("[data-shape-id]") from event.target)
+	   can find it, exactly like every other shape type. user-select alone
+	   is enough to stop a drag gesture here from turning into the browser's
+	   native text selection - AnnotationLayer's pointerdown handler already
+	   calls preventDefault() too. */
+	user-select: none;
+}
+
+/* The inline text shape editor (see startTextEdit() in
+   AnnotatedImageView.ts) - a real contenteditable box positioned directly
+   where the user clicked, replacing the old pin/popover UI so typing a
+   label feels like placing text "normally" rather than filling out a form. */
+.nn-text-shape-editor-container {
+	position: absolute;
+	z-index: 10;
+	/* Explicit, rather than an absolutely positioned box's default
+	   shrink-to-fit width: confirmed via hands-on testing that the default
+	   collapsed to the label's widest single word, wrapping a short label
+	   onto several lines despite plenty of room. With max-content, the
+	   editor's own inline max-width (see startTextEdit()) decides where
+	   text wraps. */
+	width: max-content;
+}
+
+.nn-text-shape-editor {
+	/* inline-block, not the default block, so a short label shrinks to fit
+	   its own text (like an ordinary autosizing text box) instead of always
+	   rendering at some other fixed width - a plain block element with no
+	   explicit width stretched to fill its positioned ancestor, which used
+	   to force even a one-word label to wrap mid-word inside a much wider
+	   box than it needed. */
+	display: inline-block;
+	box-sizing: border-box;
+	min-width: 40px;
+	min-height: 1.35em;
+	/* See .nn-annotation-shape__text. Colors, font, border and max-width are
+	   set inline from the style bar (see startTextEdit()). */
+	padding: 0.1em 0.2em;
+	white-space: normal;
+	overflow-wrap: break-word;
+	outline: 2px dashed var(--color-primary-element, #00679e);
+	outline-offset: 2px;
+	line-height: 1.15;
+	cursor: text;
+}
+
+/* The same Nextcloud core/css/inputs.css form-control rule documented on
+   .nn-annotated-image[contenteditable="false"] also matches this box as a
+   `div[contenteditable="true"]` - confirmed via hands-on testing it pinned
+   the editor to `width: 130px`, wrapping every label at ~130px no matter
+   how much room it had. Width/min-height/padding are reset here with a
+   more specific selector; startTextEdit() sets width inline when
+   re-editing an existing label, which still wins over this. Colors,
+   border, and font are set inline too (see applyTextBoxStyle()). */
+.nn-annotated-image .nn-text-shape-editor[contenteditable="true"] {
+	width: auto;
+	height: auto;
+	min-height: 1.35em;
+	margin: 0;
+	padding: 0.1em 0.2em;
+	border-radius: 0;
+	box-shadow: none;
+	opacity: 1;
+	cursor: text;
+}
+
+.nn-text-shape-editor__toolbar {
+	position: absolute;
+	left: 0;
+	bottom: 100%;
+	z-index: 11;
+	display: flex;
+	gap: 4px;
+	margin-bottom: 6px;
+	padding: 4px;
+	background: var(--color-main-background, #fff);
+	border: none;
+	border-radius: var(--border-radius-large, 8px);
+	box-shadow: 0 1px 10px rgba(var(--color-box-shadow-rgb, 77, 77, 77), 0.35);
+}
+
+/* fileAttachment node: an icon + filename + size chip, wrapped around a
+   same-origin download link (see FileAttachmentView.ts). display: block
+   (not inline-block) for the same reason as .nn-annotated-image - keeps
+   every attachment on its own line rather than letting it flow
+   side-by-side with a following block. */
+.nn-file-attachment {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 100%;
+	margin: 8px 0;
+	padding: 8px 10px;
+	box-sizing: border-box;
+	border: 1px solid var(--color-border, #dbdbdb);
+	border-radius: var(--border-radius-large, 8px);
+	background: var(--color-background-hover, #f7f7f7);
+}
+
+/* Same Nextcloud-global-CSS specificity trap documented on
+   .nn-annotated-image[contenteditable="false"] above: this node view's
+   root is also a `div[contenteditable="false"]` (every atom node is),
+   which core/css/inputs.css collapses to a 130px-wide, half-opacity,
+   washed-out box - here with no inline width ever set by JS to worry
+   about preserving precedence for, so !important is safe on every
+   property. */
+.nn-file-attachment[contenteditable="false"] {
+	width: auto !important;
+	padding: 8px 10px !important;
+	border: 1px solid var(--color-border, #dbdbdb) !important;
+	opacity: 1 !important;
+	background: var(--color-background-hover, #f7f7f7) !important;
+	color: var(--color-main-text, #222) !important;
+}
+
+.nn-file-attachment__icon {
+	display: inline-flex;
+	flex-shrink: 0;
+	color: var(--color-primary-element, #00679e);
+}
+
+.nn-file-attachment__link {
+	flex: 1;
+	min-width: 0;
+	color: var(--color-main-text, #222);
+	text-decoration: none;
+}
+
+.nn-file-attachment__link:hover .nn-file-attachment__name {
+	text-decoration: underline;
+}
+
+.nn-file-attachment__name {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 14px;
+}
+
+.nn-file-attachment__size {
+	flex-shrink: 0;
+	font-size: 12px;
+	color: var(--color-text-maxcontrast, #767676);
+}
+
+/* Suppressing ProseMirror's default click-to-select-node behavior (see
+   FileAttachmentView.ts's stopEvent()) removes the implicit "click, then
+   press Delete" way of removing an attachment - same reasoning and same
+   fix as .nn-annotated-image__mode-btn--danger. Doubly-qualified selector
+   + explicit min-width/min-height: the same Nextcloud button-reset
+   specificity/min-height trap documented on .nn-annotated-image__mode-btn
+   above applies to every single-class-selector <button> in this app. */
+.nn-file-attachment .nn-file-attachment__delete {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 30px;
+	height: 30px;
+	min-width: 30px;
+	min-height: 30px;
+	margin: 0;
+	padding: 0;
+	line-height: 1;
+	cursor: pointer;
+	border: none;
+	border-radius: var(--border-radius-element, 8px);
+	background: transparent;
+	color: var(--color-text-maxcontrast, #6b6b6b);
+}
+
+.nn-file-attachment .nn-file-attachment__delete:hover {
+	background: var(--color-error, #ffe7e7);
+	color: var(--color-text-error, #bf0000);
+}
+
+.nn-file-attachment .nn-file-attachment__download {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 30px;
+	height: 30px;
+	border-radius: var(--border-radius-element, 8px);
+	color: var(--color-text-maxcontrast, #6b6b6b);
+}
+
+.nn-file-attachment .nn-file-attachment__download[hidden] {
+	display: none;
+}
+
+.nn-file-attachment .nn-file-attachment__download:hover {
+	background: var(--color-background-hover);
+}
+
+/* Remote collaborator cursors/selections - class names are
+   @tiptap/extension-collaboration-cursor's own defaults (see its
+   addOptions()'s render/selectionRender), not something we chose. */
+.collaboration-cursor__caret {
+	position: relative;
+	margin-left: -1px;
+	margin-right: -1px;
+	border-left: 1px solid;
+	border-right: 1px solid;
+	word-break: normal;
+	pointer-events: none;
+}
+
+.collaboration-cursor__label {
+	position: absolute;
+	top: -1.4em;
+	left: -1px;
+	font-size: 12px;
+	font-style: normal;
+	font-weight: 600;
+	line-height: 1.2;
+	color: #fff;
+	padding: 0.1rem 0.3rem;
+	border-radius: 3px 3px 3px 0;
+	white-space: nowrap;
+	user-select: none;
+}
+
+/* The Files-app Viewer mounts the editor directly into its own dark
+   (rgba(0,0,0,0.92)) overlay with no background of its own, which left
+   dark editor text nearly invisible against it. */
+.nextnotes-viewer-handler {
+	display: block;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	padding: 24px;
+	overflow-y: auto;
+	background: var(--color-main-background, #fff);
+	color: var(--color-main-text, #222);
+}
+
+/* Same flex-shrink-wrap trap as .nn-layout above, recurring here because
+   this is a separate mount point: Nextcloud's public-page #content is
+   itself a flex row, and a plain block child (this app's own root div)
+   shrink-wraps inside it without an explicit grow/width. */
+#nextnotes-public-app {
+	flex: 1 1 auto;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 24px;
+	background: var(--color-main-background, #fff);
+	color: var(--color-main-text, #222);
+}
+
+/* Anonymous public-share visitors: contenteditable="false" already blocks
+   edits at the DOM level, but the only visual cue was a faint background
+   shade - this makes "you can't edit this" explicit. */
+.nn-public-view__banner {
+	display: inline-block;
+	margin-bottom: 12px;
+	padding: 4px 10px;
+	border-radius: var(--border-radius-pill, 16px);
+	background: var(--color-background-hover, #f0f0f0);
+	color: var(--color-text-maxcontrast, #767676);
+	font-size: 13px;
+}
+
+/* This app's own roadmap targets phone-sized WebView shells eventually;
+   even before that exists, the browser itself should not be unusable at
+   phone width. Stacks the note list above the editor instead of
+   squeezing both into unusably narrow side-by-side columns. */
+@media (max-width: 600px) {
+	.nn-layout {
+		flex-direction: column;
+		min-height: auto;
+	}
+
+	.nn-sidebar {
+		width: 100% !important;
+		max-height: 35vh;
+		border-bottom: 1px solid var(--color-border, #dbdbdb);
+	}
+
+	.nn-sidebar-resize-handle {
+		display: none;
+	}
+
+	.nn-editor-pane {
+		padding: 16px;
+	}
+}
+
+/* Stand-in shown where a pasted/dropped image or file is going while it
+   uploads (see extensions/pasteFiles.ts) - a local-only decoration, never
+   part of the synced document. */
+.nn-upload-placeholder {
+	position: relative;
+	display: block;
+	width: fit-content;
+	max-width: 100%;
+	min-width: 220px;
+	margin: 8px 0;
+	border-radius: var(--border-radius-large, 8px);
+	background: var(--color-background-hover, #f5f5f5);
+	overflow: hidden;
+	user-select: none;
+}
+
+.nn-upload-placeholder img {
+	display: block;
+	max-width: 100%;
+	max-height: 480px;
+	opacity: 0.45;
+}
+
+.nn-upload-placeholder__status {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 12px 16px;
+	color: var(--color-main-text, #222);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.nn-upload-placeholder img + .nn-upload-placeholder__status {
+	position: absolute;
+	inset: 0;
+}
+
+.nn-upload-placeholder .nn-spinner {
+	display: inline-block;
+	width: 20px;
+	height: 20px;
+	border: 2px solid var(--color-border-dark, #dbdbdb);
+	border-top-color: var(--color-main-text, #222);
+	border-radius: 50%;
+	animation: nn-upload-spin 0.8s linear infinite;
+}
+
+@keyframes nn-upload-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* Shown instead of the app until an administrator has set it up
+   (setupNotice.ts). */
+.nn-setup-notice {
+	/* Nextcloud's #content has no background of its own (the wallpaper
+	   shows through), so the notice brings its own surface. */
+	max-width: 520px;
+	height: fit-content;
+	margin: 12vh auto 0;
+	padding: 32px;
+	border-radius: var(--border-radius-container, 16px);
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	text-align: center;
+}
+
+.nn-setup-notice h2 {
+	margin-bottom: 12px;
+}
+
+.nn-setup-notice p {
+	margin-bottom: 20px;
+	color: var(--color-text-maxcontrast);
+}

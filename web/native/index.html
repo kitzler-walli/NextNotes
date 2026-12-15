@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="color-scheme" content="light dark">
+	<title>NextNotes</title>
+	<style>
+		html, body { height: 100%; margin: 0; }
+		body {
+			background: #fff;
+			/* Safe areas on iPhone/iPad (notch, rounded corners). The bottom
+			   (home indicator) is left to the app's own scroll areas, so
+			   drawers and backdrops still reach the screen edge. */
+			padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+			box-sizing: border-box;
+			-webkit-text-size-adjust: 100%;
+		}
+		@media (prefers-color-scheme: dark) { body { background: #171717; } }
+		#nextnotes-app { display: flex; height: 100%; }
+	</style>
+</head>
+<body>
+	<div id="nextnotes-app"></div>
+	<script src="nextnotes-native.js"></script>
+</body>
+</html>

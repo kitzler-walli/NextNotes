@@ -1,0 +1,34 @@
+node_modules/
+dist/
+build/
+*.log
+.env
+.DS_Store
+
+# Nextcloud dev volume mounts are docker-managed, not repo content
+nextcloud-app/js/*
+!nextcloud-app/js/.gitkeep
+
+# PHP
+vendor/
+.phpunit.result.cache
+
+# Xcode
+apps/**/DerivedData/
+apps/**/*.xcuserstate
+apps/**/xcuserdata/
+
+# Playwright
+test-results/
+playwright-report/
+.playwright-mcp/
+
+# Native apps: web UI bundle copied in at build time, generated project
+apps/apple/Resources/web/
+apps/apple/NextNotes.xcodeproj/
+apps/apple/Generated/
+apps/apple/build/
+apps/apple/Resources/IconSource/preview-*.png
+
+# Local release settings (API key ids)
+apps/apple/scripts/release.local.env

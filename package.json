@@ -1,0 +1,19 @@
+{
+  "name": "nextnotes",
+  "private": true,
+  "version": "0.1.0",
+  "description": "NextNotes — a rich WYSIWYG, drawing-capable, Nextcloud-native note-taking app",
+  "scripts": {
+    "dev:up": "docker compose up -d",
+    "dev:down": "docker compose down",
+    "dev:logs": "docker compose logs -f",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test && pnpm test:php",
+    "test:php": "docker compose exec -T -w /var/www/html/custom_apps/nextnotes nextcloud vendor/bin/phpunit"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@9.15.9"
+}

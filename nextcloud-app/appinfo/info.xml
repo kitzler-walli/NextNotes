@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>nextnotes</id>
+    <name>NextNotes</name>
+    <summary>Rich notes with drawings and live sync, stored as real Nextcloud files.</summary>
+    <description><![CDATA[NextNotes is a note-taking app with a rich editor: formatted text, checklists, images you can annotate, freehand drawings and file attachments, organised in nested notebooks.
+
+- **Real files:** each note is one `.nnote` file in the user's Nextcloud, so Nextcloud's own sharing and file versions apply.
+- **Live sync:** changes appear on your other devices and for people you share a note with while you type.
+- **Works offline:** installable as a web app; notes can be read, created and edited offline and are merged when the connection is back.
+- **Public links:** share a read-only view of a note with a link, optionally protected by a password.
+
+**NextNotes needs a second component, the sync server.** It is a small service (Docker image or Node.js 22) that runs next to Nextcloud, and a reverse-proxy route to it. Without it notes cannot be opened. After installing the app, open *Administration settings → NextNotes*; the page checks every step. The full instructions are in the [installation guide](https://github.com/kitzler-walli/NextNotes/blob/master/docs/INSTALL.md).]]></description>
+    <version>0.1.13</version>
+    <licence>AGPL-3.0-or-later</licence>
+    <author mail="support@app4that.at" homepage="https://app4that.at/">Stephan Kitzler-Walli</author>
+    <namespace>NextNotes</namespace>
+    <documentation>
+        <admin>https://github.com/kitzler-walli/NextNotes/blob/master/docs/INSTALL.md</admin>
+    </documentation>
+    <category>office</category>
+    <category>organization</category>
+    <website>https://app4that.at/en/apps/nextnotes/</website>
+    <bugs>https://github.com/kitzler-walli/NextNotes/issues</bugs>
+    <repository type="git">https://github.com/kitzler-walli/NextNotes.git</repository>
+    <dependencies>
+        <php min-version="8.1"/>
+        <nextcloud min-version="33" max-version="35"/>
+    </dependencies>
+    <repair-steps>
+        <post-migration>
+            <step>OCA\NextNotes\Migration\RegisterMimeType</step>
+        </post-migration>
+        <install>
+            <step>OCA\NextNotes\Migration\RegisterMimeType</step>
+        </install>
+        <uninstall>
+            <step>OCA\NextNotes\Migration\UnregisterMimeType</step>
+        </uninstall>
+    </repair-steps>
+    <commands>
+        <command>OCA\NextNotes\Command\ReindexCommand</command>
+    </commands>
+    <settings>
+        <admin>OCA\NextNotes\Settings\AdminSettings</admin>
+        <admin-section>OCA\NextNotes\Settings\AdminSection</admin-section>
+    </settings>
+    <navigations>
+        <navigation>
+            <name>NextNotes</name>
+            <route>nextnotes.page.index</route>
+            <icon>app.svg</icon>
+            <order>10</order>
+        </navigation>
+    </navigations>
+</info>
