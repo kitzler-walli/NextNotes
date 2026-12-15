@@ -19,6 +19,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IRequest;
 use OCP\Lock\LockedException;
 use OCP\IURLGenerator;
@@ -373,10 +374,20 @@ class NoteApiController extends OCSController {
 				continue;
 			}
 			$found = true;
+			// Someone a note is shared with may delete it only if the
+			// share allows that - and the index row is the owner's: it
+			// goes when the owner deletes, or when the file really is
+			// gone (NoteFileListener hears that), never just because a
+			// recipient asked.
+			$isOwner = $file->getOwner()?->getUID() === $this->userId;
 			try {
 				$this->fileService->deleteNote($file);
-				$this->noteMapper->deleteByFileId($fileId);
+				if ($isOwner) {
+					$this->noteMapper->deleteByFileId($fileId);
+				}
 				return new DataResponse(['ok' => true]);
+			} catch (NotPermittedException) {
+				return new DataResponse(['message' => 'forbidden'], Http::STATUS_FORBIDDEN);
 			} catch (LockedException|NotFoundException) {
 				usleep(150_000 * $attempt);
 			}
@@ -386,8 +397,8 @@ class NoteApiController extends OCSController {
 			return new DataResponse(['message' => 'not found'], Http::STATUS_NOT_FOUND);
 		}
 		if ($this->getOwnedFile($fileId) === null) {
-			// Gone after all (the last try did delete it).
-			$this->noteMapper->deleteByFileId($fileId);
+			// Gone after all (the last try did delete it); the index
+			// follows through NoteFileListener.
 			return new DataResponse(['ok' => true]);
 		}
 		// Still busy: the client may try again.
