@@ -3,8 +3,15 @@ import SwiftUI
 /// Sign-in screen, or the web UI once signed in.
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var showingLicenses = false
 
     var body: some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .showLicenses)) { _ in showingLicenses = true }
+            .sheet(isPresented: $showingLicenses) { LicensesView() }
+    }
+
+    @ViewBuilder private var content: some View {
         switch model.phase {
         case .signedOut:
             SignInView()
@@ -25,6 +32,8 @@ struct RootView: View {
                     .frame(maxWidth: 360)
                 Button("Try Again") { model.retry() }
                     .buttonStyle(.borderedProminent)
+                // Without this there was no way off this screen to another server.
+                Button("Sign Out") { Task { await model.signOut() } }
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,6 +56,9 @@ struct SignInView: View {
                     .font(.largeTitle.bold())
                 Text("Your notes, stored in your own Nextcloud.")
                     .foregroundStyle(.secondary)
+                    // Wraps instead of cutting off (longer in German).
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Server address")
@@ -89,6 +101,18 @@ struct SignInView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if !model.signingIn {
+                VStack(spacing: 4) {
+                    Button("Try the Demo") { model.startDemo() }
+                    Text("Sample notes on this device. No server or account needed.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 8)
+            }
         }
         .padding(32)
         .frame(maxWidth: 420)
@@ -98,5 +122,38 @@ struct SignInView: View {
 
     private func submit() {
         model.signIn(serverText: server)
+    }
+}
+
+/// The licence notices of the open-source libraries inside the app
+/// (Resources/web/licenses.txt, written by web/scripts/copy-native.mjs).
+struct LicensesView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    private let text: String = Bundle.main.url(forResource: "licenses", withExtension: "txt", subdirectory: "web")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.system(.footnote, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .navigationTitle("Open-Source Licences")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 620, minHeight: 520)
+        #endif
     }
 }

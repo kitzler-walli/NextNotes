@@ -1,4 +1,5 @@
 import type { AnnotationShape, ArrowHead, StrokeDash, TextAlign, TextFontFamily } from "@nextnotes/shared";
+import { t } from "../../i18n";
 
 /**
  * The style panel's current values (see StyleBar.ts). One flat object
@@ -55,68 +56,68 @@ export const DEFAULT_STYLE: AnnotationStyle = {
 };
 
 export const COLOR_PALETTE: { value: string; label: string }[] = [
-	{ value: "#e53935", label: "Red" },
-	{ value: "#fb8c00", label: "Orange" },
-	{ value: "#fdd835", label: "Yellow" },
-	{ value: "#43a047", label: "Green" },
-	{ value: "#00acc1", label: "Cyan" },
-	{ value: "#1e88e5", label: "Blue" },
-	{ value: "#8e24aa", label: "Purple" },
-	{ value: "#d81b60", label: "Pink" },
-	{ value: "#000000", label: "Black" },
-	{ value: "#757575", label: "Gray" },
-	{ value: "#ffffff", label: "White" },
+	{ value: "#e53935", label: t("Red") },
+	{ value: "#fb8c00", label: t("Orange") },
+	{ value: "#fdd835", label: t("Yellow") },
+	{ value: "#43a047", label: t("Green") },
+	{ value: "#00acc1", label: t("Cyan") },
+	{ value: "#1e88e5", label: t("Blue") },
+	{ value: "#8e24aa", label: t("Purple") },
+	{ value: "#d81b60", label: t("Pink") },
+	{ value: "#000000", label: t("Black") },
+	{ value: "#757575", label: t("Gray") },
+	{ value: "#ffffff", label: t("White") },
 ];
 
 export const STROKE_WIDTHS: { value: number; label: string }[] = [
-	{ value: 0.003, label: "Thin" },
-	{ value: 0.006, label: "Medium" },
-	{ value: 0.01, label: "Thick" },
-	{ value: 0.016, label: "Extra thick" },
+	{ value: 0.003, label: t("Thin") },
+	{ value: 0.006, label: t("Medium") },
+	{ value: 0.01, label: t("Thick") },
+	{ value: 0.016, label: t("Extra thick") },
 ];
 
 export const BORDER_WIDTHS: { value: number; label: string }[] = [
-	{ value: 0, label: "No border" },
-	{ value: 0.002, label: "Thin" },
-	{ value: 0.004, label: "Medium" },
-	{ value: 0.008, label: "Thick" },
+	{ value: 0, label: t("No border") },
+	{ value: 0.002, label: t("Thin") },
+	{ value: 0.004, label: t("Medium") },
+	{ value: 0.008, label: t("Thick") },
 ];
 
 export const DASHES: { value: StrokeDash; label: string }[] = [
-	{ value: "solid", label: "Solid" },
-	{ value: "dashed", label: "Dashed" },
-	{ value: "dotted", label: "Dotted" },
+	{ value: "solid", label: t("Solid") },
+	{ value: "dashed", label: t("Dashed") },
+	{ value: "dotted", label: t("Dotted") },
 ];
 
 export const ARROW_HEADS: { value: ArrowHead; label: string }[] = [
-	{ value: "none", label: "None" },
-	{ value: "triangle", label: "Triangle" },
-	{ value: "open", label: "Open" },
-	{ value: "diamond", label: "Diamond" },
-	{ value: "circle", label: "Circle" },
-	{ value: "bar", label: "Bar" },
+	{ value: "none", label: t("None") },
+	{ value: "triangle", label: t("Triangle") },
+	{ value: "open", label: t("Open##arrowhead") },
+	{ value: "diamond", label: t("Diamond") },
+	{ value: "circle", label: t("Circle") },
+	{ value: "bar", label: t("Bar") },
 ];
 
 export const FONT_SIZES: { value: number; label: string }[] = [
-	{ value: 0.015, label: "Tiny" },
-	{ value: 0.022, label: "Small" },
-	{ value: 0.032, label: "Normal" },
-	{ value: 0.045, label: "Large" },
-	{ value: 0.065, label: "Huge" },
-	{ value: 0.09, label: "Giant" },
+	{ value: 0.015, label: t("Tiny") },
+	{ value: 0.022, label: t("Small") },
+	{ value: 0.032, label: t("Normal") },
+	{ value: 0.045, label: t("Large") },
+	{ value: 0.065, label: t("Huge") },
+	{ value: 0.09, label: t("Giant") },
 ];
 
 export const FONT_FAMILIES: { value: TextFontFamily; label: string; css: string }[] = [
-	{ value: "sans", label: "Sans-serif", css: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif' },
-	{ value: "serif", label: "Serif", css: 'Georgia, "Times New Roman", serif' },
-	{ value: "mono", label: "Monospace", css: 'ui-monospace, Menlo, Consolas, "Courier New", monospace' },
-	{ value: "hand", label: "Handwritten", css: '"Comic Sans MS", "Chalkboard SE", "Comic Neue", "Segoe Print", cursive' },
+	{ value: "sans", label: t("Sans-serif"), css: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif' },
+	{ value: "serif", label: t("Serif"), css: 'Georgia, "Times New Roman", serif' },
+	{ value: "mono", label: t("Monospace"), css: 'ui-monospace, Menlo, Consolas, "Courier New", monospace' },
+	{ value: "hand", label: t("Handwritten"), css: '"Comic Sans MS", "Chalkboard SE", "Comic Neue", "Segoe Print", cursive' },
 ];
 
 export const TEXT_ALIGNS: { value: TextAlign; label: string }[] = [
-	{ value: "left", label: "Align left" },
-	{ value: "center", label: "Center" },
-	{ value: "right", label: "Align right" },
+	{ value: "left", label: t("Align left") },
+	{ value: "center", label: t("Center") },
+	{ value: "right", label: t("Align right") },
 ];
 
 export const OPACITIES: { value: number; label: string }[] = [

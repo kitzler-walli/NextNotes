@@ -7,6 +7,7 @@ import { safeAttachmentHref } from "./safeAttachmentHref";
 import { selectTextNear } from "../selectTextNear";
 import { canPreviewAttachment, previewAttachment } from "./attachmentPreview";
 import { isNativeHost, postToHost } from "../../host";
+import { t } from "../../i18n";
 
 interface NodeViewReturn {
 	dom: HTMLElement;
@@ -69,8 +70,8 @@ export function createFileAttachmentView(props: NodeViewRendererProps): NodeView
 	downloadButton.className = "nn-file-attachment__download";
 	downloadButton.rel = "noopener noreferrer";
 	downloadButton.appendChild(renderIcon("download", 18));
-	downloadButton.title = "Download";
-	downloadButton.setAttribute("aria-label", "Download this attachment");
+	downloadButton.title = t("Download");
+	downloadButton.setAttribute("aria-label", t("Download this attachment"));
 	downloadButton.addEventListener("click", (event) => openNatively(event, downloadButton));
 	dom.appendChild(downloadButton);
 
@@ -91,8 +92,8 @@ export function createFileAttachmentView(props: NodeViewRendererProps): NodeView
 	deleteButton.type = "button";
 	deleteButton.className = "nn-file-attachment__delete";
 	deleteButton.appendChild(renderIcon("delete", 18));
-	deleteButton.title = "Remove attachment";
-	deleteButton.setAttribute("aria-label", "Remove this attachment");
+	deleteButton.title = t("Remove attachment");
+	deleteButton.setAttribute("aria-label", t("Remove this attachment"));
 	deleteButton.addEventListener("click", () => {
 		const pos = getPos();
 		if (typeof pos !== "number") {
@@ -113,12 +114,12 @@ export function createFileAttachmentView(props: NodeViewRendererProps): NodeView
 		if (isPendingSrc(currentAttrs.src)) {
 			// Added offline - downloadable once it has been uploaded.
 			link.removeAttribute("href");
-			link.title = "Waiting to upload";
+			link.title = t("Waiting to upload");
 			downloadButton.removeAttribute("href");
 			downloadButton.hidden = true;
 		} else {
 			link.href = safeAttachmentHref(currentAttrs.src);
-			link.title = canPreviewAttachment(currentAttrs.filename) ? "Open" : "Download";
+			link.title = canPreviewAttachment(currentAttrs.filename) ? t("Open") : t("Download");
 			downloadButton.href = link.href;
 			downloadButton.hidden = false;
 		}
@@ -129,7 +130,7 @@ export function createFileAttachmentView(props: NodeViewRendererProps): NodeView
 		// AssetController::show()).
 		link.download = currentAttrs.filename;
 		downloadButton.download = currentAttrs.filename;
-		name.textContent = currentAttrs.filename || "Untitled file";
+		name.textContent = currentAttrs.filename || t("Untitled file");
 		size.textContent = formatFileSize(currentAttrs.size);
 	}
 

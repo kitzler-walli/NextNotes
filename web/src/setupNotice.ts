@@ -1,5 +1,6 @@
 import { loadState } from "./initialState";
 import { h } from "./ui/dom";
+import { t } from "./i18n";
 
 interface SetupState {
 	configured: boolean;
@@ -21,15 +22,15 @@ export function showSetupNoticeIfNeeded(root: HTMLElement): boolean {
 	const notice = h(
 		"div",
 		{ class: "nn-setup-notice" },
-		h("h2", { text: "NextNotes isn't set up yet" }),
+		h("h2", { text: t("NextNotes isn't set up yet") }),
 		h("p", {
 			text: setup.adminSettingsUrl
-				? "NextNotes needs its sync server to open notes. Enter its address and secret in the administration settings; the page there checks each step."
-				: "NextNotes needs one more step on this server before notes can be opened. Please ask your administrator to finish the setup.",
+				? t("NextNotes needs its sync server to open notes. Enter its address and secret in the administration settings; the page there checks each step.")
+				: t("NextNotes needs one more step on this server before notes can be opened. Please ask your administrator to finish the setup."),
 		}),
 	);
 	if (setup.adminSettingsUrl) {
-		notice.append(h("a", { class: "button primary", href: setup.adminSettingsUrl, text: "Open NextNotes settings" }));
+		notice.append(h("a", { class: "button primary", href: setup.adminSettingsUrl, text: t("Open NextNotes settings") }));
 	}
 	root.replaceChildren(notice);
 	return true;

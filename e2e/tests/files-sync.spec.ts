@@ -1,5 +1,6 @@
-import { test, expect, request as playwrightRequest, type APIRequestContext } from "@playwright/test";
+import { request as playwrightRequest, type APIRequestContext } from "@playwright/test";
 import { ADMIN_PASSWORD, ADMIN_USER, BOB_PASSWORD, BOB_USER } from "../global-setup";
+import { test, expect } from "../fixtures";
 
 // Changes made to notes outside NextNotes - in the Files app, over WebDAV,
 // by a sync client - must reach the note list (Listener\NoteFileListener).

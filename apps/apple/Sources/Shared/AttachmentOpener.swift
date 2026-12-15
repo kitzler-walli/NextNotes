@@ -16,6 +16,7 @@ import QuickLookUI
 @MainActor
 final class AttachmentOpener: NSObject {
     private let account: Account
+    private let demo: DemoBackend?
     private let cache: AssetDiskCache
     private let session: URLSession
     #if os(iOS)
@@ -25,8 +26,9 @@ final class AttachmentOpener: NSObject {
     let quickLookPreview = QuickLookPreview()
     #endif
 
-    init(account: Account, cache: AssetDiskCache = .shared) {
+    init(account: Account, demo: DemoBackend? = nil, cache: AssetDiskCache = .shared) {
         self.account = account
+        self.demo = demo
         self.cache = cache
         let configuration = URLSessionConfiguration.default
         configuration.httpCookieStorage = nil
@@ -60,7 +62,7 @@ final class AttachmentOpener: NSObject {
             return
         }
         #endif
-        let name = filename ?? appURL.map(Self.filename(for:)) ?? "Image"
+        let name = filename ?? appURL.map(Self.filename(for:)) ?? String(localized: "Image")
         let target: URL?
         if inline == nil, let appURL {
             guard case .proxied(let proxied)? = AppSchemeHandler.route(for: appURL, server: account.server, bundledFiles: []) else { return }
@@ -98,6 +100,10 @@ final class AttachmentOpener: NSObject {
     }
 
     private func data(for target: URL) async throws -> Data {
+        if let demo {
+            guard let data = demo.assetData(path: target.path) else { throw URLError(.fileDoesNotExist) }
+            return data
+        }
         if let cached = cache.load(for: target) {
             return cached.body
         }
@@ -139,8 +145,8 @@ final class AttachmentOpener: NSObject {
     }
 
     private func showError(_ filename: String) {
-        let alert = UIAlertController(title: "Couldn't open \u{201C}\(filename)\u{201D}", message: "The file couldn't be loaded. Check the connection and try again.", preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        let alert = UIAlertController(title: String(localized: "Couldn't open “\(filename)”"), message: String(localized: "The file couldn't be loaded. Check the connection and try again."), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
         topViewController()?.present(alert, animated: true)
     }
 
@@ -160,8 +166,8 @@ final class AttachmentOpener: NSObject {
 
     private func showError(_ filename: String) {
         let alert = NSAlert()
-        alert.messageText = "Couldn't open \u{201C}\(filename)\u{201D}"
-        alert.informativeText = "The file couldn't be loaded. Check the connection and try again."
+        alert.messageText = String(localized: "Couldn't open “\(filename)”")
+        alert.informativeText = String(localized: "The file couldn't be loaded. Check the connection and try again.")
         alert.runModal()
     }
     #endif

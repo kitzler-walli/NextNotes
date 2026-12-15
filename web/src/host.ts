@@ -15,6 +15,12 @@ export interface NativeHostConfig {
 	/** Absolute collaboration WebSocket URL (from GET /api/v1/config). */
 	wsUrl: string;
 	user: { uid: string; displayName: string };
+	/** The app runs on sample notes kept in the app itself, without a
+	 * server (apps/apple DemoBackend.swift) - there is no sync server. */
+	demo?: boolean;
+	/** The language the app itself runs in (BCP 47, e.g. "de") - the UI
+	 * follows it rather than the web view's own guess (see i18n.ts). */
+	language?: string;
 }
 
 interface NativeBridge {
@@ -35,6 +41,11 @@ function nativeConfig(): NativeHostConfig | undefined {
 /** "web" inside a Nextcloud page, otherwise the native platform. */
 export function hostPlatform(): "web" | NativeHostConfig["platform"] {
 	return nativeConfig()?.platform ?? "web";
+}
+
+/** Demo mode of the native apps: sample notes, no server, no live sync. */
+export function isDemoHost(): boolean {
+	return nativeConfig()?.demo === true;
 }
 
 export function isNativeHost(): boolean {

@@ -27,9 +27,9 @@ struct LoginFlowV2 {
 
         var errorDescription: String? {
             switch self {
-            case .invalidServer: return "That doesn't look like a server address."
-            case .notNextcloud: return "No Nextcloud server was found at that address."
-            case .timedOut: return "The sign-in wasn't completed in time. Please try again."
+            case .invalidServer: return String(localized: "That doesn't look like a server address.")
+            case .notNextcloud: return String(localized: "No Nextcloud server was found at that address.")
+            case .timedOut: return String(localized: "The sign-in wasn't completed in time. Please try again.")
             }
         }
     }

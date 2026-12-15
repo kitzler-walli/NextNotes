@@ -1,6 +1,5 @@
-import { test, expect } from "@playwright/test";
 import { bobStatePath } from "../global-setup";
-import { createNoteInNotebookViaUi, createNoteViaApi, createNotebookViaApi, deleteNotebookViaApi, deleteOpenNoteViaUi, editorLocator, notebookNavItem, openNote, waitForCheckpointedText } from "../fixtures";
+import { test, expect, createNoteInNotebookViaUi, createNoteViaApi, createNotebookViaApi, deleteNotebookViaApi, deleteOpenNoteViaUi, editorLocator, notebookNavItem, openNote, waitForCheckpointedText } from "../fixtures";
 
 test.use({ storageState: bobStatePath });
 

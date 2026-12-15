@@ -1,6 +1,5 @@
-import { test, expect } from "@playwright/test";
 import { adminStatePath, bobStatePath } from "../global-setup";
-import { createNoteViaApi, deleteNoteViaApi, editorLocator, openNote, setNoteTitleAndWaitForRename, shareNoteViaApi, waitForCheckpointedText } from "../fixtures";
+import { test, expect, createNoteViaApi, deleteNoteViaApi, editorLocator, openNote, setNoteTitleAndWaitForRename, shareNoteViaApi, waitForCheckpointedText } from "../fixtures";
 
 /**
  * The core value proposition of this app over a plain file: two people

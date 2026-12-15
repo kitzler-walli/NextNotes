@@ -1,7 +1,7 @@
 import path from "node:path";
-import { test, expect, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import { adminStatePath } from "../global-setup";
-import { createNoteViaApi, deleteNoteViaApi, insertImageViaUi, openNote, typeInEditor } from "../fixtures";
+import { test, expect, createNoteViaApi, deleteNoteViaApi, insertImageViaUi, openNote, typeInEditor } from "../fixtures";
 
 const TEST_IMAGE_PATH = path.join(__dirname, "..", "fixtures-data", "test-image.png");
 

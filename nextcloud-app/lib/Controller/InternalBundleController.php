@@ -10,6 +10,7 @@ use OCA\NextNotes\Service\NoteFileService;
 use OCA\NextNotes\Service\NoteIndexService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
@@ -44,9 +45,10 @@ class InternalBundleController extends Controller {
 
 	#[PublicPage]
 	#[NoCSRFRequired]
+	#[BruteForceProtection(action: 'nextnotes_internal')]
 	public function show(int $fileId, string $uid): DataResponse {
 		if (!$this->hasValidSecret()) {
-			return new DataResponse(['message' => 'forbidden'], Http::STATUS_FORBIDDEN);
+			return $this->forbidden();
 		}
 
 		$file = $this->resolveFile($fileId, $uid);
@@ -74,9 +76,10 @@ class InternalBundleController extends Controller {
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
+	#[BruteForceProtection(action: 'nextnotes_internal')]
 	public function update(int $fileId, string $uid, array $contentJson, string $crdtBase64): DataResponse {
 		if (!$this->hasValidSecret()) {
-			return new DataResponse(['message' => 'forbidden'], Http::STATUS_FORBIDDEN);
+			return $this->forbidden();
 		}
 
 		$file = $this->resolveFile($fileId, $uid);
@@ -126,9 +129,10 @@ class InternalBundleController extends Controller {
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
+	#[BruteForceProtection(action: 'nextnotes_internal')]
 	public function permission(int $fileId, string $uid): DataResponse {
 		if (!$this->hasValidSecret()) {
-			return new DataResponse(['message' => 'forbidden'], Http::STATUS_FORBIDDEN);
+			return $this->forbidden();
 		}
 
 		$file = $this->resolveFile($fileId, $uid);
@@ -144,6 +148,14 @@ class InternalBundleController extends Controller {
 		$userFolder = $this->rootFolder->getUserFolder($uid);
 		$node = $userFolder->getById($fileId)[0] ?? null;
 		return $node instanceof File ? $node : null;
+	}
+
+	/** A wrong secret counts as a failed attempt for the caller's address
+	 * (Nextcloud then delays, and finally refuses, further tries). */
+	private function forbidden(): DataResponse {
+		$response = new DataResponse(['message' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		$response->throttle(['action' => 'nextnotes_internal']);
+		return $response;
 	}
 
 	private function hasValidSecret(): bool {

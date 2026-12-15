@@ -4,3 +4,4 @@ packages:
   - sync-server
   - e2e
   - tools/apple-notes-import
+  - tools/demo-data

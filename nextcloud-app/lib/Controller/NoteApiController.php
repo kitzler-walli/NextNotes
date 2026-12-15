@@ -20,6 +20,7 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IRequest;
+use OCP\Lock\LockedException;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Share\IManager;
@@ -356,15 +357,41 @@ class NoteApiController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	public function delete(int $fileId): DataResponse {
-		$file = $this->getOwnedFile($fileId);
-		if ($file === null) {
-			return new DataResponse(['message' => 'not found'], Http::STATUS_NOT_FOUND);
+		// A write that is still in flight (an upload, the editor's
+		// checkpoint) can hold a lock on the file, or replace it so that
+		// the node looked up a moment ago no longer matches. Both pass:
+		// look the file up afresh and try again, instead of answering
+		// with an error for a note that is simply busy.
+		$found = false;
+		for ($attempt = 1; $attempt <= 6; $attempt++) {
+			$file = $this->getOwnedFile($fileId);
+			if ($file === null) {
+				if ($found || $attempt >= 3) {
+					break;
+				}
+				usleep(150_000);
+				continue;
+			}
+			$found = true;
+			try {
+				$this->fileService->deleteNote($file);
+				$this->noteMapper->deleteByFileId($fileId);
+				return new DataResponse(['ok' => true]);
+			} catch (LockedException|NotFoundException) {
+				usleep(150_000 * $attempt);
+			}
 		}
 
-		$file->delete();
-		$this->noteMapper->deleteByFileId($fileId);
-
-		return new DataResponse(['ok' => true]);
+		if (!$found) {
+			return new DataResponse(['message' => 'not found'], Http::STATUS_NOT_FOUND);
+		}
+		if ($this->getOwnedFile($fileId) === null) {
+			// Gone after all (the last try did delete it).
+			$this->noteMapper->deleteByFileId($fileId);
+			return new DataResponse(['ok' => true]);
+		}
+		// Still busy: the client may try again.
+		return new DataResponse(['message' => 'busy'], Http::STATUS_LOCKED);
 	}
 
 	/**

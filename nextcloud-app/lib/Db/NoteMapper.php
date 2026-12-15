@@ -113,4 +113,13 @@ class NoteMapper extends QBMapper {
 			$this->delete($note);
 		}
 	}
+
+	/** Removes every index row of a user - their account was deleted, and
+	 * their files with it (see Listener\UserDeletedListener). */
+	public function deleteAllForUser(string $userId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$qb->executeStatement();
+	}
 }

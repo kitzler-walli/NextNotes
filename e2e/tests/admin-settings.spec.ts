@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
 import { adminStatePath } from "../global-setup";
+import { test, expect, anonymousContext } from "../fixtures";
 
 test.use({ storageState: adminStatePath });
 
@@ -26,7 +26,7 @@ test("the administration settings show the state of each setup step", async ({ p
 });
 
 test("the settings endpoints are for administrators only", async ({ browser }) => {
-	const anon = await browser.newContext();
+	const anon = await anonymousContext(browser);
 	const res = await anon.request.post("/index.php/apps/nextnotes/admin/secret");
 	expect(res.ok()).toBeFalsy();
 	await anon.close();

@@ -290,6 +290,37 @@ class NoteFileService {
 		}
 	}
 
+	/**
+	 * Deletes the note's file (to the trash bin). A write that is still in
+	 * flight - an upload, the editor's checkpoint, a preview being made -
+	 * holds a lock on the file for a moment: wait for this app's own
+	 * writers, and retry the short locks of others, instead of failing the
+	 * delete.
+	 *
+	 * @throws LockedException when the file stays locked
+	 */
+	public function deleteNote(File $file): void {
+		$lockKey = 'nextnotes/bundle/' . $file->getId();
+		$this->acquireBundleLock($lockKey);
+		try {
+			$attempt = 0;
+			while (true) {
+				try {
+					$file->delete();
+					return;
+				} catch (LockedException $e) {
+					$attempt++;
+					if ($attempt >= 8) {
+						throw $e;
+					}
+					usleep(100_000 * $attempt);
+				}
+			}
+		} finally {
+			$this->lockingProvider?->releaseLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE);
+		}
+	}
+
 	/** Waits (polling) for the exclusive app-level lock on one bundle - see
 	 * writeEntries(). */
 	private function acquireBundleLock(string $lockKey): void {

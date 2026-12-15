@@ -58,6 +58,10 @@ class PublicShareTemplateProvider implements IPublicShareTemplateProvider {
 		// from content here also covers a note that predates that fix and
 		// hasn't been re-saved since.
 		[$title] = $this->textExtractor->extract($contentJson);
+		// The extractor's name for a note without text, in the visitor's language.
+		if ($title === 'Untitled note') {
+			$title = $this->l10n->t('Untitled note');
+		}
 
 		$this->initialState->provideInitialState('publicContentJson', $contentJson);
 

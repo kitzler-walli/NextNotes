@@ -4,18 +4,26 @@ All notable changes to NextNotes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## 1.0.0 - unreleased
+
+First public release, for the Nextcloud App Store and Apple's App Store.
 
 ### Added
+- German translation of the web interface, the server app and the Apple apps.
 - Administration settings → NextNotes: enter the sync server's address, create the shared secret, and see whether each part of the setup works.
 - A notice instead of a failing app while the sync server isn't set up yet.
+- Apple apps: a demo with sample notes that needs no server ("Try the Demo" on the sign-in screen).
+- Apple apps: clear messages when the server has no NextNotes or isn't set up yet, and a way back to the sign-in screen from there.
+- Apple apps: the licences of the included open-source libraries (Display settings → Open-source licences).
 - Uninstalling the app removes its file type entry again.
 
 ### Fixed
 - Images and attachments of a password-protected public link were served without the password. They now need the password, like the note itself.
+- Deleting a user account left their notes in the note list of a new account with the same name.
 
 ### Changed
 - The app no longer uses private Nextcloud classes.
+- Wrong secrets on the sync server's internal endpoints count as failed attempts for Nextcloud's brute-force protection.
 
 ## 0.1.13 - 2026-10-25
 

@@ -1,4 +1,5 @@
 import { h } from "./dom";
+import { t } from "../i18n";
 
 interface ConfirmOptions {
 	title: string;
@@ -13,7 +14,7 @@ interface ConfirmOptions {
 export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
 	return new Promise((resolve) => {
 		const previouslyFocused = document.activeElement as HTMLElement | null;
-		const cancel = h("button", { type: "button", class: "nn-button", text: "Cancel" });
+		const cancel = h("button", { type: "button", class: "nn-button", text: t("Cancel") });
 		const confirm = h("button", { type: "button", class: `nn-button ${options.danger ? "nn-button--error" : "nn-button--primary"}`, text: options.confirmLabel });
 		const dialog = h(
 			"div",

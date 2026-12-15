@@ -18,6 +18,8 @@ GmbH; Nextcloud is a trademark of Nextcloud GmbH.
 | `sync-server/` | The sync server (Node.js, Hocuspocus) for live editing |
 | `shared/` | Code shared by the web UI and the sync server |
 | `apps/apple/` | The iPhone, iPad and Mac apps (Swift, around the web UI) |
+| `tools/demo-data/` | The sample notes of the apps' demo mode; can also seed a server |
+| `tools/apple-notes-import/` | One-time import of Apple Notes from an IMAP server |
 | `e2e/` | End-to-end tests (Playwright) |
 
 ## Installing

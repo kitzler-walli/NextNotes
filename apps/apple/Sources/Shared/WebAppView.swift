@@ -11,20 +11,27 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     private let onSignOut: () -> Void
     private let attachments: AttachmentOpener
 
-    init(account: Account, config: ClientConfig, platform: String, onSignOut: @escaping () -> Void) {
+    /// `demo`: run on sample notes from this backend instead of a server.
+    init(account: Account, config: ClientConfig, platform: String, demo: DemoBackend? = nil, onSignOut: @escaping () -> Void) {
         self.onSignOut = onSignOut
-        self.attachments = AttachmentOpener(account: account)
+        self.attachments = AttachmentOpener(account: account, demo: demo)
         let configuration = WKWebViewConfiguration()
-        configuration.setURLSchemeHandler(AppSchemeHandler(account: account), forURLScheme: AppSchemeHandler.scheme)
+        configuration.setURLSchemeHandler(AppSchemeHandler(account: account, demo: demo), forURLScheme: AppSchemeHandler.scheme)
         // Persistent storage: the web UI keeps its offline note copies and
-        // outbox in IndexedDB (see web/src/offline).
-        configuration.websiteDataStore = TestRun.websiteDataStore
-        let host: [String: Any] = [
+        // outbox in IndexedDB (see web/src/offline). The demo keeps nothing.
+        configuration.websiteDataStore = demo == nil ? TestRun.websiteDataStore : .nonPersistent()
+        var host: [String: Any] = [
             "platform": platform,
+            // The language the shell itself runs in, so the page's matches
+            // (web/src reads NextNotesHost.language).
+            "language": AppLanguage.current,
             "serverUrl": account.server.absoluteString,
             "wsUrl": config.collabWsUrl,
             "user": ["uid": config.user.uid, "displayName": config.user.displayName],
         ]
+        if demo != nil {
+            host["demo"] = true
+        }
         let json = String(data: try! JSONSerialization.data(withJSONObject: host), encoding: .utf8)!
         configuration.userContentController.addUserScript(WKUserScript(source: "window.NextNotesHost = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #if os(iOS)
@@ -54,7 +61,15 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
         #else
         webView.setValue(false, forKey: "drawsBackground")
         #endif
-        webView.load(URLRequest(url: AppSchemeHandler.startURL))
+        var start = AppSchemeHandler.startURL
+        #if DEBUG
+        // NN_DEMO_NOTE=<id> opens that note right away (for screenshots).
+        if let note = ProcessInfo.processInfo.environment["NN_DEMO_NOTE"], var components = URLComponents(url: start, resolvingAgainstBaseURL: false) {
+            components.fragment = "note-\(note)"
+            start = components.url ?? start
+        }
+        #endif
+        webView.load(URLRequest(url: start))
     }
 
     /// Runs one of the web UI's commands (see App.exposeCommands()).
@@ -88,6 +103,8 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
             }
         case "signOut":
             onSignOut()
+        case "showLicenses":
+            NotificationCenter.default.post(name: .showLicenses, object: nil)
         default:
             break
         }
@@ -155,6 +172,18 @@ final class AppWebView: WKWebView {
     }
 }
 #endif
+
+/// The app's current localization as a BCP-47 tag ("en", "de"): what the
+/// system picked from the languages the app ships, given the user's
+/// preferences. The web UI and the demo's sample notes follow it.
+enum AppLanguage {
+    static var current: String { Bundle.main.preferredLocalizations.first ?? "en" }
+}
+
+extension Notification.Name {
+    /// The page's "Open-source licences" menu entry (see LicensesView).
+    static let showLicenses = Notification.Name("at.kw.nextnotes.showLicenses")
+}
 
 private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     weak var target: WKScriptMessageHandler?

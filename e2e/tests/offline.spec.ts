@@ -1,6 +1,6 @@
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { type Page, type APIRequestContext } from "@playwright/test";
 import { bobStatePath } from "../global-setup";
-import { createNoteViaApi, deleteNoteViaApi, editorLocator, openNote, waitForCheckpointedText } from "../fixtures";
+import { test, expect, createNoteViaApi, deleteNoteViaApi, editorLocator, openNote, waitForCheckpointedText } from "../fixtures";
 
 test.use({ storageState: bobStatePath });
 
@@ -14,6 +14,19 @@ async function serverContent(request: APIRequestContext, fileId: number): Promis
 async function listNotes(request: APIRequestContext): Promise<Array<{ fileId: number; title: string; folder: string; pinned: boolean }>> {
 	const res = await request.get(`${OCS}/notes?format=json`, { headers: { "OCS-APIRequest": "true" } });
 	return ((await res.json()) as { ocs: { data: Array<{ fileId: number; title: string; folder: string; pinned: boolean }> } }).ocs.data;
+}
+
+/**
+ * Opens the app and waits until its note list has arrived from the server
+ * - what the tests below need before they cut the connection. The list is
+ * recognised by a note made for this purpose, so the user needn't have
+ * any notes of their own; the caller deletes it at the end.
+ */
+async function openAppWithLoadedList(page: Page): Promise<number> {
+	const seeded = await createNoteViaApi(page.request, { title: "Already on the server" });
+	await page.goto("/apps/nextnotes/");
+	await expect(page.locator(`.nn-note-list-item[data-file-id="${seeded.fileId}"]`)).toBeVisible();
+	return seeded.fileId;
 }
 
 /** Waits until this device holds an offline copy of the note (see offline/docs.ts). */
@@ -82,8 +95,7 @@ test("a note never opened on this device can be read offline", async ({ page, co
 });
 
 test("a note created offline is created on the server once, without duplicated content", async ({ page, context }) => {
-	await page.goto("/apps/nextnotes/");
-	await expect(page.locator(".nn-note-list-item").first()).toBeVisible();
+	const seeded = await openAppWithLoadedList(page);
 	await context.setOffline(true);
 
 	const title = `Created offline ${Date.now()}`;
@@ -114,6 +126,7 @@ test("a note created offline is created on the server once, without duplicated c
 	expect((await listNotes(page.request)).find((n) => n.fileId === fileId)?.title).toBe(title);
 
 	await deleteNoteViaApi(page.request, fileId);
+	await deleteNoteViaApi(page.request, seeded);
 });
 
 test("pin and move made offline are replayed on reconnect", async ({ page, context }) => {
@@ -241,8 +254,7 @@ test("offline edits to a note that is closed again still sync on reconnect", asy
 });
 
 test("on a connection that hangs, a new note is created right away and synced once the server answers", async ({ page }) => {
-	await page.goto("/apps/nextnotes/");
-	await expect(page.locator(".nn-note-list-item").first()).toBeVisible();
+	const seeded = await openAppWithLoadedList(page);
 	const before = (await listNotes(page.request)).map((note) => note.fileId);
 
 	// The server neither answers nor fails - like a very weak connection.
@@ -284,12 +296,12 @@ test("on a connection that hangs, a new note is created right away and synced on
 	await expect.poll(async () => (await listNotes(page.request)).find((note) => note.fileId === fileId)?.title, { timeout: 15_000 }).toBe(`${title} continued`);
 
 	await deleteNoteViaApi(page.request, fileId);
+	await deleteNoteViaApi(page.request, seeded);
 });
 
 test("requests that hang switch the app to offline mode, and it comes back by itself", async ({ page }) => {
 	test.setTimeout(120_000);
-	await page.goto("/apps/nextnotes/");
-	await expect(page.locator(".nn-note-list-item").first()).toBeVisible();
+	const seeded = await openAppWithLoadedList(page);
 
 	// Every API request hangs from now on.
 	const api = /\/ocs\/v2\.php\/apps\/nextnotes\/api\/v1\//;
@@ -311,4 +323,5 @@ test("requests that hang switch the app to offline mode, and it comes back by it
 	await expect(page.locator(".nn-sync-status")).toBeHidden();
 
 	await deleteNoteViaApi(page.request, fileId);
+	await deleteNoteViaApi(page.request, seeded);
 });

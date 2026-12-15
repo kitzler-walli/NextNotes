@@ -12,6 +12,7 @@ import {
 	type AnnotationStyle,
 } from "./annotationStyle";
 import { SVG_NS, renderShapeToSvg } from "./renderShape";
+import { t, currentLanguage } from "../../i18n";
 
 /** Which set of controls the style bar shows - picked from the selected
  * shape's type, or else the active drawing tool (see
@@ -59,33 +60,33 @@ export class StyleBar {
 		}
 
 		if (context === "text") {
-			this.addColor("color", null, "Text color", "A", style, false);
+			this.addColor("color", null, t("Text color"), "A", style, false);
 			this.addChoice(
-				"Font",
+				t("Font"),
 				FONT_FAMILIES,
 				style.fontFamily,
 				(value) => this.onChange({ fontFamily: value }),
 				(option) => fontIcon(option.css),
 			);
 			this.addChoice(
-				"Font size",
+				t("Font size"),
 				FONT_SIZES.map((option) => ({ ...option, label: `${option.label} · ${Math.round(option.value * imageWidthPx)}px` })),
 				style.fontSize,
 				(value) => this.onChange({ fontSize: value }),
 				(option) => textIcon(`${Math.round(option.value * imageWidthPx)}`),
 			);
 			this.addChoice(
-				"Alignment",
+				t("Alignment"),
 				TEXT_ALIGNS,
 				style.textAlign,
 				(value) => this.onChange({ textAlign: value }),
 				(option) => alignIcon(option.value),
 			);
 			this.addDivider();
-			this.addColor("textBackground", "textBackgroundOpacity", "Background", "▦", style, true);
-			this.addColor("borderColor", null, "Border color", "▢", style, true);
+			this.addColor("textBackground", "textBackgroundOpacity", t("Background"), "▦", style, true);
+			this.addColor("borderColor", null, t("Border color"), "▢", style, true);
 			this.addChoice(
-				"Border width",
+				t("Border width"),
 				BORDER_WIDTHS,
 				style.borderWidth,
 				(value) => this.onChange({ borderWidth: value }),
@@ -94,35 +95,35 @@ export class StyleBar {
 			return;
 		}
 
-		this.addColor("color", null, context === "box" ? "Stroke color" : "Color", "✎", style, false);
+		this.addColor("color", null, context === "box" ? t("Stroke color") : t("Color"), "✎", style, false);
 		this.addChoice(
-			"Stroke width",
+			t("Stroke width"),
 			STROKE_WIDTHS,
 			style.strokeWidth,
 			(value) => this.onChange({ strokeWidth: value }),
 			(option) => widthIcon(option.value * 250),
 		);
 		this.addChoice(
-			"Line style",
+			t("Line style"),
 			DASHES,
 			style.dash,
 			(value) => this.onChange({ dash: value }),
 			(option) => dashIcon(option.value),
 		);
 		if (context === "box") {
-			this.addColor("fill", "fillOpacity", "Fill", "◼", style, true);
+			this.addColor("fill", "fillOpacity", t("Fill"), "◼", style, true);
 		}
 		if (context === "arrow") {
 			this.addDivider();
 			this.addChoice(
-				"Start of arrow",
+				t("Start of arrow"),
 				ARROW_HEADS,
 				style.startHead,
 				(value) => this.onChange({ startHead: value }),
 				(option) => arrowIcon(option.value, "none"),
 			);
 			this.addChoice(
-				"End of arrow",
+				t("End of arrow"),
 				ARROW_HEADS,
 				style.endHead,
 				(value) => this.onChange({ endHead: value }),
@@ -249,7 +250,7 @@ export class StyleBar {
 		setSwatchColor(bar, current);
 		content.append(glyphEl, bar);
 
-		const currentLabel = current === null ? "None" : (COLOR_PALETTE.find((entry) => entry.value === current)?.label ?? current);
+		const currentLabel = current === null ? t("None") : (COLOR_PALETTE.find((entry) => entry.value === current)?.label ?? current);
 		this.addPopoverControl(`${title}: ${currentLabel}`, content, (popover, close) => {
 			const grid = document.createElement("div");
 			grid.className = "nn-annotation-style-bar__swatches";
@@ -258,7 +259,7 @@ export class StyleBar {
 				this.onChange({ [key]: value } as Partial<AnnotationStyle>);
 			};
 			if (allowNone) {
-				grid.appendChild(this.buildSwatch(null, "None", current === null, choose));
+				grid.appendChild(this.buildSwatch(null, t("None"), current === null, choose));
 			}
 			for (const entry of COLOR_PALETTE) {
 				grid.appendChild(this.buildSwatch(entry.value, entry.label, entry.value === current, choose));
@@ -267,11 +268,12 @@ export class StyleBar {
 
 			const custom = document.createElement("label");
 			custom.className = "nn-annotation-style-bar__custom";
-			custom.textContent = "Custom";
+			custom.textContent = t("Custom");
 			const input = document.createElement("input");
 			input.type = "color";
 			input.value = current ?? "#000000";
-			input.setAttribute("aria-label", `Custom ${title.toLowerCase()}`);
+			// English reads "Custom text color"; other languages keep the title as written.
+			input.setAttribute("aria-label", t("Custom {what}", { what: currentLanguage() === "en" ? title.toLowerCase() : title }));
 			// "change", not "input": fires once when the picker is closed,
 			// rather than on every intermediate color while dragging, each of
 			// which would otherwise become its own undo step and upload.
@@ -283,13 +285,13 @@ export class StyleBar {
 				const row = document.createElement("div");
 				row.className = "nn-annotation-style-bar__opacity";
 				row.setAttribute("role", "group");
-				row.setAttribute("aria-label", "Opacity");
+				row.setAttribute("aria-label", t("Opacity"));
 				for (const option of OPACITIES) {
 					const button = document.createElement("button");
 					button.type = "button";
 					button.className = "nn-annotation-style-bar__opacity-option";
 					button.textContent = option.label;
-					button.title = `Opacity ${option.label}`;
+					button.title = t("Opacity {value}", { value: option.label });
 					button.classList.toggle("is-active", style[opacityKey] === option.value);
 					button.setAttribute("aria-pressed", String(style[opacityKey] === option.value));
 					button.addEventListener("click", (event) => {

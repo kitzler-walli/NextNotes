@@ -1,7 +1,50 @@
-import type { APIRequestContext, Page } from "@playwright/test";
-import { expect } from "@playwright/test";
+import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
+import { adminStatePath, bobStatePath } from "./global-setup";
+
+export { expect };
 
 const OCS_BASE = "/ocs/v2.php/apps/nextnotes/api/v1";
+const OCS_HEADERS = { "OCS-APIRequest": "true" };
+
+async function listNoteIds(request: APIRequestContext): Promise<number[]> {
+	const res = await request.get(`${OCS_BASE}/notes?format=json`, { headers: OCS_HEADERS });
+	expect(res.ok(), `listing notes failed: ${res.status()}`).toBeTruthy();
+	return ((await res.json()) as OcsEnvelope<Array<{ fileId: number }>>).ocs.data.map((note) => note.fileId);
+}
+
+/**
+ * The suite's `test`: like Playwright's, plus a guarantee that a test
+ * leaves the shared dev stack as it found it. Around every test it
+ * compares the note lists of both fixture users (admin, bob) and deletes
+ * whatever is new afterwards - also when the test failed or timed out
+ * before its own cleanup line, and for notes made through the UI or
+ * synced from an offline outbox, which a list of "notes this test created
+ * via the API" would miss. Tests still delete their notes themselves
+ * where that is part of the flow; this is the net underneath.
+ */
+export const test = base.extend<{ leavesNoNotesBehind: void }>({
+	leavesNoNotesBehind: [
+		async ({ playwright, baseURL }, use) => {
+			const users = await Promise.all(
+				[adminStatePath, bobStatePath].map(async (storageState) => {
+					const request = await playwright.request.newContext({ baseURL, storageState });
+					return { request, before: new Set(await listNoteIds(request)) };
+				}),
+			);
+			await use();
+			for (const { request, before } of users) {
+				for (const fileId of await listNoteIds(request)) {
+					if (!before.has(fileId)) {
+						await deleteNoteViaApi(request, fileId);
+					}
+				}
+				await request.dispose();
+			}
+		},
+		{ auto: true },
+	],
+});
 
 interface OcsEnvelope<T> {
 	ocs: { data: T };
@@ -10,6 +53,21 @@ interface OcsEnvelope<T> {
 interface NoteSummary {
 	fileId: number;
 	title: string | null;
+}
+
+/**
+ * A browser context with no Nextcloud session at all - for "what does a
+ * visitor without an account get" checks. A bare `browser.newContext()`
+ * is NOT that: inside a spec with `test.use({ storageState })`, Playwright
+ * applies that state to every context the test opens, so the "anonymous"
+ * visitor was the signed-in user. Besides proving nothing about anonymous
+ * access, this broke later tests: entering a share password makes
+ * Nextcloud issue a new session id, which replaced the user's session on
+ * the server and left the saved login state (used by every following
+ * test) invalid - all requests answered 401 from then on.
+ */
+export function anonymousContext(browser: Browser): Promise<BrowserContext> {
+	return browser.newContext({ storageState: { cookies: [], origins: [] } });
 }
 
 /**
@@ -32,10 +90,27 @@ export async function createNoteViaApi(request: APIRequestContext, options: { pa
 	return { fileId: body.ocs.data.fileId, title: body.ocs.data.title };
 }
 
+/**
+ * Deletes a note and makes sure it is gone. The request used to be fired
+ * without looking at the answer, and it does fail: while an upload or a
+ * checkpoint holds the note's file lock (an image or a drawing saved a
+ * moment earlier - typical at the end of a test), the server answers 500
+ * ("... is locked"), and the note stayed in the dev stack for good. So:
+ * retry while the file is busy, accept "already gone", fail on anything
+ * else.
+ */
 export async function deleteNoteViaApi(request: APIRequestContext, fileId: number): Promise<void> {
-	await request.delete(`${OCS_BASE}/notes/${fileId}?format=json`, {
-		headers: { "OCS-APIRequest": "true" },
-	});
+	const deadline = Date.now() + 20_000;
+	let status = 0;
+	for (let wait = 250; ; wait = Math.min(wait * 2, 1000)) {
+		const res = await request.delete(`${OCS_BASE}/notes/${fileId}?format=json`, { headers: OCS_HEADERS });
+		status = res.status();
+		if (res.ok() || status === 404 || Date.now() > deadline) {
+			break;
+		}
+		await new Promise((resolve) => setTimeout(resolve, wait));
+	}
+	expect(status === 404 || (status >= 200 && status < 300), `deleting note ${fileId} kept failing, last status ${status}`).toBeTruthy();
 }
 
 /** Nextcloud's own OCS Share API (files_sharing app), not a NextNotes

@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import type { NoteSummary, SharedNoteSummary } from "../api/notesApi";
 import type { Notebook } from "../api/notebooksApi";
+import { t, locale } from "../i18n";
 
 export const DEFAULT_NOTEBOOK_PATH = "/Notes";
 
@@ -105,11 +106,19 @@ function previewFromExcerpt(title: string, excerpt: string | null): string {
 	return text.replace(/\s+/g, " ").trim();
 }
 
+/** What the server calls a note without any text (DocumentTextExtractor.php). */
+const UNTITLED = "Untitled note";
+
+/** A note's title as shown: the server's "Untitled note" in the user's language. */
+function displayTitle(title: string): string {
+	return title === UNTITLED ? t("Untitled note") : title;
+}
+
 export function toListNote(note: NoteSummary): ListNote {
-	const title = note.title?.trim() || "Untitled note";
+	const title = note.title?.trim() || UNTITLED;
 	return {
 		fileId: note.fileId,
-		title,
+		title: displayTitle(title),
 		preview: previewFromExcerpt(title, note.excerpt),
 		updatedAt: note.updatedAt,
 		pinned: note.pinned,
@@ -120,10 +129,10 @@ export function toListNote(note: NoteSummary): ListNote {
 }
 
 export function sharedToListNote(note: SharedNoteSummary): ListNote {
-	const title = note.title?.trim() || "Untitled note";
+	const title = note.title?.trim() || UNTITLED;
 	return {
 		fileId: note.fileId,
-		title,
+		title: displayTitle(title),
 		preview: previewFromExcerpt(title, note.excerpt),
 		updatedAt: note.updatedAt,
 		pinned: false,
@@ -149,7 +158,7 @@ export function extractTitleAndPreview(json: JSONContent): { title: string; prev
 	}
 	const text = collectText(json).trim();
 	const newline = text.indexOf("\n");
-	const title = (newline === -1 ? text : text.slice(0, newline)).trim() || "Untitled note";
+	const title = (newline === -1 ? text : text.slice(0, newline)).trim() || t("Untitled note");
 	const rest = newline === -1 ? "" : text.slice(newline + 1);
 	return { title, preview: rest.slice(0, 200).replace(/\s+/g, " ").trim() };
 }
@@ -168,16 +177,16 @@ function startOfDay(date: Date): number {
 /** Apple Notes-style sections: Pinned first, then (when sorted by date)
  * Today / Yesterday / Previous 7 Days / Previous 30 Days / month / year. */
 export function groupNotes(notes: ListNote[], sort: SortOrder, groupByDate: boolean, now = new Date()): NoteGroup[] {
-	const sorted = [...notes].sort((a, b) => (sort === "title" ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) : b.updatedAt - a.updatedAt));
+	const sorted = [...notes].sort((a, b) => (sort === "title" ? a.title.localeCompare(b.title, locale(), { sensitivity: "base" }) : b.updatedAt - a.updatedAt));
 	const pinned = sorted.filter((note) => note.pinned);
 	const rest = sorted.filter((note) => !note.pinned);
 	const groups: NoteGroup[] = [];
 	if (pinned.length > 0) {
-		groups.push({ label: "Pinned", notes: pinned });
+		groups.push({ label: t("Pinned"), notes: pinned });
 	}
 	if (sort === "title" || !groupByDate) {
 		if (rest.length > 0) {
-			groups.push({ label: pinned.length > 0 ? "Notes" : null, notes: rest });
+			groups.push({ label: pinned.length > 0 ? t("Notes") : null, notes: rest });
 		}
 		return groups;
 	}
@@ -190,15 +199,15 @@ export function groupNotes(notes: ListNote[], sort: SortOrder, groupByDate: bool
 		const date = new Date(time);
 		let label: string;
 		if (time >= today) {
-			label = "Today";
+			label = t("Today");
 		} else if (time >= today - day) {
-			label = "Yesterday";
+			label = t("Yesterday");
 		} else if (time >= today - 7 * day) {
-			label = "Previous 7 Days";
+			label = t("Previous 7 Days");
 		} else if (time >= today - 30 * day) {
-			label = "Previous 30 Days";
+			label = t("Previous 30 Days");
 		} else if (date.getFullYear() === now.getFullYear()) {
-			label = date.toLocaleDateString(undefined, { month: "long" });
+			label = date.toLocaleDateString(locale(), { month: "long" });
 		} else {
 			label = String(date.getFullYear());
 		}
@@ -224,15 +233,15 @@ export function formatListDate(unixSeconds: number, now = new Date()): string {
 	const today = startOfDay(now);
 	const time = date.getTime();
 	if (time >= today) {
-		return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+		return date.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 	}
 	if (time >= today - 24 * 60 * 60 * 1000) {
-		return "Yesterday";
+		return t("Yesterday");
 	}
 	if (time >= today - 6 * 24 * 60 * 60 * 1000) {
-		return date.toLocaleDateString(undefined, { weekday: "long" });
+		return date.toLocaleDateString(locale(), { weekday: "long" });
 	}
-	return date.toLocaleDateString(undefined, date.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" });
+	return date.toLocaleDateString(locale(), date.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" });
 }
 
 /** Long form for the header above a note, e.g. "28 September 2026 at 10:21". */
@@ -240,7 +249,7 @@ export function formatLongDate(unixSeconds: number): string {
 	if (!unixSeconds) {
 		return "";
 	}
-	return new Date(unixSeconds * 1000).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" });
+	return new Date(unixSeconds * 1000).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" });
 }
 
 export function matchesQuery(note: ListNote, query: string): boolean {

@@ -1,6 +1,7 @@
 import { loadState } from "./initialState";
 import { h } from "./ui/dom";
 import "./admin.css";
+import { t } from "./i18n";
 
 /**
  * Administration settings -> NextNotes (Settings\AdminSettings.php): the
@@ -28,7 +29,7 @@ async function call<T>(method: "POST" | "PUT", path: string, body?: Record<strin
 	});
 	const data = (await res.json().catch(() => ({}))) as T & { message?: string };
 	if (!res.ok) {
-		throw new Error(data.message ?? `The server answered ${res.status}.`);
+		throw new Error(data.message ?? t("The server answered {status}.", { status: res.status }));
 	}
 	return data;
 }
@@ -82,31 +83,31 @@ function mount(root: HTMLElement): void {
 	const state = loadState<AdminState>("nextnotes", "admin");
 	let wsUrl = state.collabWsUrl;
 
-	const guide = h("a", { href: INSTALL_GUIDE, target: "_blank", rel: "noreferrer noopener", text: "installation guide" });
+	const guide = h("a", { href: INSTALL_GUIDE, target: "_blank", rel: "noreferrer noopener", text: t("Installation guide") });
 	root.append(
 		h("h2", { text: "NextNotes" }),
 		h(
 			"p",
 			{ class: "settings-hint" },
-			"NextNotes needs its sync server: a small service that runs next to Nextcloud and keeps notes in step between devices. The ",
+			t("NextNotes needs its sync server: a small service that runs next to Nextcloud and keeps notes in step between devices. This page holds the two values it shares with the app."),
+			" ",
 			guide,
-			" explains how to start it. This page holds the two values it shares with the app.",
 		),
 	);
 
 	// 1. Shared secret
-	const secret = step("1. Shared secret");
+	const secret = step(t("1. Shared secret"));
 	const secretButton = h("button", { type: "button" });
 	const secretReveal = h("div", { class: "nn-admin__reveal", hidden: true });
 	const renderSecret = (hasSecret: boolean) => {
-		secret.setStatus(hasSecret ? "ok" : "missing", hasSecret ? "Set" : "Not set");
-		secretButton.textContent = hasSecret ? "Create a new secret" : "Create secret";
+		secret.setStatus(hasSecret ? "ok" : "missing", hasSecret ? t("Set") : t("Not set"));
+		secretButton.textContent = hasSecret ? t("Create a new secret") : t("Create secret");
 		secretButton.className = hasSecret ? "" : "primary";
 	};
 	let hasSecret = state.hasSecret;
 	renderSecret(hasSecret);
 	secretButton.addEventListener("click", async () => {
-		if (hasSecret && !window.confirm("Create a new secret? Notes can't be opened until the sync server has been restarted with the new one.")) {
+		if (hasSecret && !window.confirm(t("Create a new secret? Notes can't be opened until the sync server has been restarted with the new one."))) {
 			return;
 		}
 		secretButton.disabled = true;
@@ -114,14 +115,14 @@ function mount(root: HTMLElement): void {
 			const { sharedSecret } = await call<{ sharedSecret: string }>("POST", "/admin/secret");
 			hasSecret = true;
 			renderSecret(true);
-			const field = h("input", { type: "text", readonly: true, value: sharedSecret, class: "nn-admin__secret", "aria-label": "Shared secret" });
-			const copy = h("button", { type: "button", text: "Copy" });
+			const field = h("input", { type: "text", readonly: true, value: sharedSecret, class: "nn-admin__secret", "aria-label": t("Shared secret") });
+			const copy = h("button", { type: "button", text: t("Copy") });
 			copy.addEventListener("click", async () => {
 				await navigator.clipboard.writeText(sharedSecret);
-				copy.textContent = "Copied";
+				copy.textContent = t("Copied");
 			});
 			secretReveal.replaceChildren(
-				h("p", { text: "Give this value to the sync server as NEXTNOTES_SHARED_SECRET and restart it. It is shown only now." }),
+				h("p", { text: t("Give this value to the sync server as NEXTNOTES_SHARED_SECRET and restart it. It is shown only now.") }),
 				h("div", { class: "nn-admin__row" }, field, copy),
 			);
 			secretReveal.hidden = false;
@@ -133,43 +134,43 @@ function mount(root: HTMLElement): void {
 		}
 	});
 	secret.body.append(
-		h("p", { class: "settings-hint", text: "The app and the sync server prove to each other who they are with this secret. It is stored encrypted and never shown again." }),
+		h("p", { class: "settings-hint", text: t("The app and the sync server prove to each other who they are with this secret. It is stored encrypted and never shown again.") }),
 		secretButton,
 		secretReveal,
 	);
 
 	// 3. Connection (declared before 2, which re-runs it after saving)
-	const connection = step("3. Connection");
-	const checkButton = h("button", { type: "button", text: "Check again" });
+	const connection = step(t("3. Connection"));
+	const checkButton = h("button", { type: "button", text: t("Check again") });
 	const checkConnection = async () => {
 		if (!wsUrl) {
-			connection.setStatus("missing", "Enter the address first");
+			connection.setStatus("missing", t("Enter the address first"));
 			return;
 		}
-		connection.setStatus("busy", "Checking…");
+		connection.setStatus("busy", t("Checking…"));
 		checkButton.disabled = true;
 		const ok = await canConnect(absoluteWsUrl(wsUrl));
 		checkButton.disabled = false;
-		connection.setStatus(ok ? "ok" : "error", ok ? "Sync server reachable" : "Not reachable from this browser");
+		connection.setStatus(ok ? "ok" : "error", ok ? t("Sync server reachable") : t("Not reachable from this browser"));
 		connectionHelp.hidden = ok;
 	};
 	checkButton.addEventListener("click", () => void checkConnection());
 	const connectionHelp = h("p", {
 		class: "settings-hint",
 		hidden: true,
-		text: "Check that the sync server is running, and that your reverse proxy forwards this address to it including the WebSocket upgrade (see the installation guide, step 5).",
+		text: t("Check that the sync server is running, and that your reverse proxy forwards this address to it including the WebSocket upgrade (see the installation guide, step 5)."),
 	});
 	connection.body.append(
-		h("p", { class: "settings-hint", text: "Opens a connection to the address above, the way a browser does when a note is opened. It does not test the secret." }),
+		h("p", { class: "settings-hint", text: t("Opens a connection to the address above, the way a browser does when a note is opened. It does not test the secret.") }),
 		checkButton,
 		connectionHelp,
 	);
 
 	// 2. Address
-	const address = step("2. Sync server address");
-	const urlField = h("input", { type: "text", value: wsUrl, placeholder: "/notes-sync", class: "nn-admin__url", "aria-label": "Sync server address" });
-	const saveButton = h("button", { type: "button", text: "Save" });
-	const renderAddress = () => address.setStatus(wsUrl ? "ok" : "missing", wsUrl ? "Set" : "Not set");
+	const address = step(t("2. Sync server address"));
+	const urlField = h("input", { type: "text", value: wsUrl, placeholder: "/notes-sync", class: "nn-admin__url", "aria-label": t("Sync server address") });
+	const saveButton = h("button", { type: "button", text: t("Save") });
+	const renderAddress = () => address.setStatus(wsUrl ? "ok" : "missing", wsUrl ? t("Set") : t("Not set"));
 	renderAddress();
 	const save = async () => {
 		saveButton.disabled = true;
@@ -194,17 +195,17 @@ function mount(root: HTMLElement): void {
 	address.body.append(
 		h("p", {
 			class: "settings-hint",
-			text: "Where browsers and the apps reach the sync server: a path on this Nextcloud address that your reverse proxy forwards to it (for example /notes-sync), or a full address starting with wss://.",
+			text: t("Where browsers and the apps reach the sync server: a path on this Nextcloud address that your reverse proxy forwards to it (for example /notes-sync), or a full address starting with wss://."),
 		}),
 		h("div", { class: "nn-admin__row" }, urlField, saveButton),
 	);
 
 	// 4. File type
-	const fileType = step("4. File type");
-	const registerButton = h("button", { type: "button", text: "Register" });
+	const fileType = step(t("4. File type"));
+	const registerButton = h("button", { type: "button", text: t("Register") });
 	const manual = h("div", { hidden: true });
 	const renderFileType = (registered: boolean) => {
-		fileType.setStatus(registered ? "ok" : "missing", registered ? "Registered" : "Not registered");
+		fileType.setStatus(registered ? "ok" : "missing", registered ? t("Registered") : t("Not registered"));
 		registerButton.hidden = registered;
 	};
 	renderFileType(state.fileTypeRegistered);
@@ -215,7 +216,7 @@ function mount(root: HTMLElement): void {
 			renderFileType(fileTypeRegistered);
 			if (!fileTypeRegistered) {
 				manual.replaceChildren(
-					h("p", { text: `Nextcloud can't write ${state.fileTypePath}. Add this entry to that file by hand:` }),
+					h("p", { text: t("Nextcloud can't write {path}. Add this entry to that file by hand:", { path: state.fileTypePath }) }),
 					h("pre", { text: '{\n    "nnote": ["application/x-nextnotes", null]\n}' }),
 				);
 				manual.hidden = false;
@@ -227,7 +228,7 @@ function mount(root: HTMLElement): void {
 		}
 	});
 	fileType.body.append(
-		h("p", { class: "settings-hint", text: "Notes are .nnote files. Nextcloud has to know the file type to show previews and to open notes from the Files app and from shared links." }),
+		h("p", { class: "settings-hint", text: t("Notes are .nnote files. Nextcloud has to know the file type to show previews and to open notes from the Files app and from shared links.") }),
 		registerButton,
 		manual,
 	);

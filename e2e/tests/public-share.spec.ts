@@ -1,7 +1,6 @@
 import path from "node:path";
-import { test, expect } from "@playwright/test";
 import { adminStatePath } from "../global-setup";
-import { addTextShapeViaUi, countAnnotationShapes, createNoteViaApi, deleteNoteViaApi, drawFreehandViaUi, insertImageViaUi, setNoteTitleAndWaitForRename, shareNoteViaApi, waitForCheckpointedText } from "../fixtures";
+import { test, expect, anonymousContext, addTextShapeViaUi, countAnnotationShapes, createNoteViaApi, deleteNoteViaApi, drawFreehandViaUi, insertImageViaUi, setNoteTitleAndWaitForRename, shareNoteViaApi, waitForCheckpointedText } from "../fixtures";
 
 const TEST_IMAGE_PATH = path.join(__dirname, "..", "fixtures-data", "test-image.png");
 
@@ -26,7 +25,7 @@ test("an anonymous visitor with a public link sees the note's content read-only"
 
 	// A separate, fully unauthenticated context - the whole point of this
 	// test is verifying behavior with NO Nextcloud session at all.
-	const anonContext = await browser.newContext();
+	const anonContext = await anonymousContext(browser);
 	const anonPage = await anonContext.newPage();
 	await anonPage.goto(`/s/${share.token}`);
 
@@ -65,7 +64,7 @@ test("an anonymous visitor sees the note's image, text label, and shape annotati
 	const share = await shareNoteViaApi(page.request, { path: `/Notes/${title}.nnote`, shareType: 3, permissions: 1 });
 	expect(share.token).toBeTruthy();
 
-	const anonContext = await browser.newContext();
+	const anonContext = await anonymousContext(browser);
 	const anonPage = await anonContext.newPage();
 	await anonPage.goto(`/s/${share.token}`);
 
@@ -101,7 +100,7 @@ test("a password-protected public link serves the note's assets only after the p
 	expect(share.token).toBeTruthy();
 	const assetUrl = `/index.php/apps/nextnotes/public/${share.token}/assets/asset/${assetId}`;
 
-	const anonContext = await browser.newContext();
+	const anonContext = await anonymousContext(browser);
 	const anonPage = await anonContext.newPage();
 
 	// Knowing the link (and so the token) must not be enough.
@@ -115,7 +114,7 @@ test("a password-protected public link serves the note's assets only after the p
 	expect((await anonContext.request.get(assetUrl)).ok()).toBeTruthy();
 
 	// Another visitor who hasn't entered the password is still locked out.
-	const otherContext = await browser.newContext();
+	const otherContext = await anonymousContext(browser);
 	expect((await otherContext.request.get(assetUrl)).status()).toBe(404);
 
 	await otherContext.close();

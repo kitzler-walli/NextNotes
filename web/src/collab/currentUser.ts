@@ -1,4 +1,5 @@
 import { hostUser } from "../host";
+import { t } from "../i18n";
 
 const CURSOR_COLORS = ["#e57373", "#64b5f6", "#81c784", "#ffb74d", "#ba68c8", "#4db6ac", "#f06292", "#a1887f"];
 
@@ -18,7 +19,7 @@ export interface CollabUser {
 /** Best-effort - falls back to a generic label outside a real Nextcloud session (e.g. local dev tooling). */
 export function currentCollabUser(): CollabUser {
 	const user = hostUser();
-	const name = user?.displayName ?? "Anonymous";
+	const name = user?.displayName ?? t("Anonymous");
 	const uid = user?.uid ?? name;
 	return { name, color: colorForUid(uid) };
 }

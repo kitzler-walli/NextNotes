@@ -82,14 +82,15 @@ final class ShareModel: ObservableObject {
     var filesSummary: String {
         let images = files.filter { $0.file.mimeType.hasPrefix("image/") }.count
         let others = files.count - images
-        return [images > 0 ? "\(images) image\(images == 1 ? "" : "s")" : nil, others > 0 ? "\(others) file\(others == 1 ? "" : "s")" : nil]
+        // Singular and plural come from the string catalog.
+        return [images > 0 ? String(localized: "\(images) images") : nil, others > 0 ? String(localized: "\(others) files") : nil]
             .compactMap { $0 }.joined(separator: ", ")
     }
 
     func load() async {
         defer { loading = false }
         if account == nil && !viaInboxOnly {
-            message = "Open NextNotes and sign in first."
+            message = String(localized: "Open NextNotes and sign in first.")
             messageIsError = true
         }
         for provider in items {
@@ -155,7 +156,7 @@ final class ShareModel: ObservableObject {
                 finish(false)
                 return
             } catch let error as URLError where error.code == .userAuthenticationRequired {
-                message = "Your session has ended. Open NextNotes and sign in again."
+                message = String(localized: "Your session has ended. Open NextNotes and sign in again.")
                 messageIsError = true
                 return
             } catch {
@@ -164,13 +165,13 @@ final class ShareModel: ObservableObject {
         }
         do {
             try SharedInbox.store(content, files: files.map(\.data))
-            message = viaInboxOnly ? "Saved - it appears in NextNotes in a moment." : "You're offline - the note is created as soon as NextNotes is back online."
+            message = viaInboxOnly ? String(localized: "Saved - it appears in NextNotes in a moment.") : String(localized: "You're offline - the note is created as soon as NextNotes is back online.")
             messageIsError = false
             SharedInbox.notifyApp()
             try? await Task.sleep(for: .seconds(1.2))
             finish(false)
         } catch {
-            message = "Couldn't save this note."
+            message = String(localized: "Couldn't save this note.")
             messageIsError = true
         }
     }

@@ -3,7 +3,9 @@ import { HocuspocusProvider } from "@hocuspocus/provider";
 import type { IndexeddbPersistence } from "y-indexeddb";
 import { collabApi, type CollabToken } from "../api/collabApi";
 import { onConnectivityChange } from "../offline/connectivity";
-import { attachLocalCopy, docHasContent, getNoteMeta, mergeIntoLocalCopy, updateNoteMeta } from "../offline/docs";
+import { notesApi } from "../api/notesApi";
+import { isDemoHost } from "../host";
+import { attachLocalCopy, base64ToBytes, docHasContent, getNoteMeta, mergeIntoLocalCopy, updateNoteMeta } from "../offline/docs";
 import { collabWsUrl } from "./wsUrl";
 
 /** Where the content an opened note shows came from first. */
@@ -83,7 +85,22 @@ export function openNoteCollabSession(fileId: number): NoteCollabSession {
 				void updateNoteMeta(id, { syncedAt: Math.floor(Date.now() / 1000) });
 			},
 		});
-	let provider = isServerNote ? connect(fileId) : null;
+	// The demo has no sync server: the note's document comes from the demo
+	// backend once, and edits stay in this device's copy.
+	const demo = isDemoHost();
+	let provider = isServerNote && !demo ? connect(fileId) : null;
+	if (demo && isServerNote) {
+		void notesApi
+			.state(fileId)
+			.then(async (state) => {
+				await persistence.whenSynced;
+				if (state.crdtBase64 && !docHasContent(document)) {
+					Y.applyUpdate(document, base64ToBytes(state.crdtBase64), "precache");
+				}
+			})
+			.catch(() => undefined)
+			.finally(() => resolveSynced());
+	}
 
 	// Track edits the server hasn't acknowledged yet (see NoteMeta.dirty):
 	// flagged on any local change, cleared once the provider has no
@@ -143,7 +160,7 @@ export function openNoteCollabSession(fileId: number): NoteCollabSession {
 		getPermission: () => permission,
 		onPermissionChange: (callback) => permissionListeners.push(callback),
 		async promote(realId) {
-			if (provider) {
+			if (provider || demo) {
 				return;
 			}
 			serverId = realId;

@@ -4,6 +4,7 @@ import { loadState } from "./initialState";
 import { createPublicAnnotatedImageNode } from "./extensions/annotatedImage/PublicAnnotatedImageNode";
 import { createPublicFileAttachmentNode } from "./extensions/fileAttachment/PublicFileAttachmentNode";
 import "./style.css";
+import { t } from "./i18n";
 
 /**
  * Read-only rendering for an anonymous public-link visitor (see
@@ -24,7 +25,7 @@ if (root) {
 	// different background shade.
 	const banner = document.createElement("div");
 	banner.className = "nn-public-view__banner";
-	banner.textContent = "\u{1F441} View only";
+	banner.textContent = `\u{1F441} ${t("View only")}`;
 	root.appendChild(banner);
 
 	const mount = document.createElement("div");

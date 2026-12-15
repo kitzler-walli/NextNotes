@@ -11,6 +11,7 @@ import { sanitizeShapeText } from "./sanitizeShapeText";
 import { currentStyle, scaleStyleSizes, sizeScaleFor, styleFromShape, updateCurrentStyle, type AnnotationStyle } from "./annotationStyle";
 import { applyTextBoxStyle, aspectRatioOf } from "./renderShape";
 import { StyleBar, type StyleContext } from "./StyleBar";
+import { t } from "../../i18n";
 
 interface NodeViewReturn {
 	dom: HTMLElement;
@@ -147,29 +148,29 @@ export function createAnnotatedImageView(props: NodeViewRendererProps, fileId: n
 		toolbar.appendChild(divider);
 	}
 
-	addToolButton("freehand", "Freehand", "Draw freehand ink on this image", "freehand");
-	addToolButton("line", "Line", "Draw a straight line", "line");
-	addToolButton("arrow", "Arrow", "Draw an arrow", "arrow");
-	addToolButton("rectangle", "Rectangle", "Draw a rectangle", "rect");
-	addToolButton("ellipse", "Ellipse", "Draw an ellipse or circle", "ellipse");
-	addToolButton("diamond", "Diamond", "Draw a diamond", "diamond");
-	addToolButton("textLabel", "Text", "Click the image to place a text label", "text");
+	addToolButton("freehand", t("Freehand"), t("Draw freehand ink on this image"), "freehand");
+	addToolButton("line", t("Line"), t("Draw a straight line"), "line");
+	addToolButton("arrow", t("Arrow"), t("Draw an arrow"), "arrow");
+	addToolButton("rectangle", t("Rectangle"), t("Draw a rectangle"), "rect");
+	addToolButton("ellipse", t("Ellipse"), t("Draw an ellipse or circle"), "ellipse");
+	addToolButton("diamond", t("Diamond"), t("Draw a diamond"), "diamond");
+	addToolButton("textLabel", t("Text"), t("Click the image to place a text label"), "text");
 	addDivider();
 
 	const undoButton = document.createElement("button");
 	undoButton.type = "button";
 	undoButton.className = "nn-annotated-image__mode-btn";
 	undoButton.appendChild(renderIcon("undo", 18));
-	undoButton.title = "Undo";
-	undoButton.setAttribute("aria-label", "Undo the last annotation change");
+	undoButton.title = t("Undo");
+	undoButton.setAttribute("aria-label", t("Undo the last annotation change"));
 	toolbar.appendChild(undoButton);
 
 	const redoButton = document.createElement("button");
 	redoButton.type = "button";
 	redoButton.className = "nn-annotated-image__mode-btn";
 	redoButton.appendChild(renderIcon("redo", 18));
-	redoButton.title = "Redo";
-	redoButton.setAttribute("aria-label", "Redo the last undone annotation change");
+	redoButton.title = t("Redo");
+	redoButton.setAttribute("aria-label", t("Redo the last undone annotation change"));
 	toolbar.appendChild(redoButton);
 	addDivider();
 
@@ -181,8 +182,8 @@ export function createAnnotatedImageView(props: NodeViewRendererProps, fileId: n
 	sizeButton.type = "button";
 	sizeButton.className = "nn-annotated-image__mode-btn";
 	sizeButton.appendChild(renderIcon("resize", 18));
-	sizeButton.title = "Size";
-	sizeButton.setAttribute("aria-label", "Choose a display size for this image");
+	sizeButton.title = t("Size");
+	sizeButton.setAttribute("aria-label", t("Choose a display size for this image"));
 	sizeMenuWrapper.appendChild(sizeButton);
 
 	const sizeMenu = document.createElement("div");
@@ -226,10 +227,10 @@ export function createAnnotatedImageView(props: NodeViewRendererProps, fileId: n
 		sizeMenu.appendChild(option);
 	}
 
-	addSizeOption("Original size", () => null);
-	addSizeOption("1/2 size", () => Math.round((currentAttrs.intrinsicWidth || 300) / 2));
-	addSizeOption("1/3 size", () => Math.round((currentAttrs.intrinsicWidth || 300) / 3));
-	addSizeOption("1/4 size", () => Math.round((currentAttrs.intrinsicWidth || 300) / 4));
+	addSizeOption(t("Original size"), () => null);
+	addSizeOption(t("1/2 size"), () => Math.round((currentAttrs.intrinsicWidth || 300) / 2));
+	addSizeOption(t("1/3 size"), () => Math.round((currentAttrs.intrinsicWidth || 300) / 3));
+	addSizeOption(t("1/4 size"), () => Math.round((currentAttrs.intrinsicWidth || 300) / 4));
 
 	// stopEvent() below deliberately suppresses ProseMirror's default
 	// click-to-select-this-node behavior (see its own docblock), which
@@ -240,8 +241,8 @@ export function createAnnotatedImageView(props: NodeViewRendererProps, fileId: n
 	deleteButton.type = "button";
 	deleteButton.className = "nn-annotated-image__mode-btn nn-annotated-image__mode-btn--danger";
 	deleteButton.appendChild(renderIcon("delete", 18));
-	deleteButton.title = "Delete";
-	deleteButton.setAttribute("aria-label", "Delete this image");
+	deleteButton.title = t("Delete");
+	deleteButton.setAttribute("aria-label", t("Delete this image"));
 	deleteButton.addEventListener("click", () => {
 		const pos = getPos();
 		if (typeof pos !== "number") {
@@ -352,7 +353,7 @@ export function createAnnotatedImageView(props: NodeViewRendererProps, fileId: n
 
 	const resizeHandle = document.createElement("div");
 	resizeHandle.className = "nn-annotated-image__resize-handle";
-	resizeHandle.title = "Drag to resize";
+	resizeHandle.title = t("Drag to resize");
 	// The node itself is draggable (see the shared schema's `draggable:
 	// true`, used for reordering the image within the note) - without this,
 	// starting a drag gesture on the resize handle would be hijacked into a
@@ -606,10 +607,10 @@ export function createAnnotatedImageView(props: NodeViewRendererProps, fileId: n
 				toolbar.appendChild(button);
 				markButtons.push({ command, button });
 			}
-			addMarkButton("bold", "<strong>B</strong>", "Bold");
-			addMarkButton("italic", "<em>I</em>", "Italic");
-			addMarkButton("underline", "<u>U</u>", "Underline");
-			addMarkButton("strikeThrough", "<s>S</s>", "Strikethrough");
+			addMarkButton("bold", "<strong>B</strong>", t("Bold"));
+			addMarkButton("italic", "<em>I</em>", t("Italic"));
+			addMarkButton("underline", "<u>U</u>", t("Underline"));
+			addMarkButton("strikeThrough", "<s>S</s>", t("Strikethrough"));
 
 			/** queryCommandState() reflects whatever's at the current caret
 			 * position/selection - refreshed on every selection change while

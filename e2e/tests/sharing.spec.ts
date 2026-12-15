@@ -1,6 +1,5 @@
-import { test, expect } from "@playwright/test";
 import { adminStatePath, bobStatePath } from "../global-setup";
-import { createNoteViaApi, deleteNoteViaApi, setNoteTitleAndWaitForRename, shareNoteViaApi, showCollection } from "../fixtures";
+import { test, expect, createNoteViaApi, deleteNoteViaApi, setNoteTitleAndWaitForRename, shareNoteViaApi, showCollection } from "../fixtures";
 
 test.use({ storageState: adminStatePath });
 

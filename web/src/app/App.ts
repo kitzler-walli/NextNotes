@@ -7,7 +7,8 @@ import { icon, type IconName } from "../ui/icons";
 import { showMenu, type MenuEntry } from "../ui/menu";
 import { showToast } from "../ui/toast";
 import { isFileDrag, uploadFailureMessage } from "../extensions/pasteFiles";
-import { isNativeHost, openExternal, postToHost, serverPageUrl } from "../host";
+import { isDemoHost, isNativeHost, openExternal, postToHost, serverPageUrl } from "../host";
+import { reportDemoSummary } from "../demo";
 import * as Y from "yjs";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { YJS_CONTENT_FIELD } from "@nextnotes/shared";
@@ -38,6 +39,7 @@ import {
 	type Collection,
 	type ListNote,
 } from "./model";
+import { t, n } from "../i18n";
 
 const LIST_WIDTH_STORAGE_KEY = "nextnotes.listWidth";
 const COLLECTION_STORAGE_KEY = "nextnotes.collection";
@@ -62,10 +64,10 @@ function noteHash(fileId: number): string {
  * (nesting goes through "New notebook inside" instead). */
 function notebookNameError(name: string): string | null {
 	if (/[\\/]/.test(name)) {
-		return "Notebook names can't contain / or \\.";
+		return t("Notebook names can't contain / or \\.");
 	}
 	if (name === "." || name === "..") {
-		return "That name isn't allowed.";
+		return t("That name isn't allowed.");
 	}
 	return null;
 }
@@ -100,6 +102,30 @@ function loadCollapsedNotebooks(): Set<string> {
  * phones. Framework-free on purpose: this bundle is also what the native
  * app shells' WebViews will load (see webpack.config.js).
  */
+/** What a queued offline change did, for the message when it can't be applied. */
+function outboxChangeName(kind: OutboxOp["kind"]): string {
+	switch (kind) {
+		case "createNote":
+			return t("create note");
+		case "moveNote":
+			return t("move note");
+		case "pinNote":
+			return t("pin note");
+		case "deleteNote":
+			return t("delete note");
+		case "createNotebook":
+			return t("create notebook");
+		case "renameNotebook":
+			return t("rename notebook");
+		case "moveNotebook":
+			return t("move notebook");
+		case "deleteNotebook":
+			return t("delete notebook");
+		case "uploadAsset":
+			return t("upload asset");
+	}
+}
+
 export class App {
 	private notes: ListNote[] = [];
 	private shared: ListNote[] = [];
@@ -166,26 +192,26 @@ export class App {
 					updatedAt: note.updatedAt,
 					pinned: note.pinned,
 					own: note.folder !== null,
-					locationLabel: note.folder !== null ? notebookTrail(note.folder) : `Shared by ${note.sharedBy ?? "someone"}`,
+					locationLabel: note.folder !== null ? notebookTrail(note.folder) : note.sharedBy ? t("Shared by {name}", { name: note.sharedBy }) : t("Shared by someone"),
 				};
 			},
 		});
 
 		// --- Navigation column -------------------------------------------
-		const newNoteButton = h("button", { type: "button", class: "nn-button nn-button--primary nn-new-note-btn" }, icon("newNote"), h("span", { text: "New note" }));
+		const newNoteButton = h("button", { type: "button", class: "nn-button nn-button--primary nn-new-note-btn" }, icon("newNote"), h("span", { text: t("New note") }));
 		newNoteButton.addEventListener("click", () => void this.createNote());
 
 		this.navList = h("ul", { class: "nn-nav-list", role: "list" });
 		this.notebookList = h("ul", { class: "nn-nav-list nn-notebooks", role: "list" });
 
-		this.newNotebookButton = iconButton("folderPlus", "New notebook", "nn-new-notebook-btn");
+		this.newNotebookButton = iconButton("folderPlus", t("New notebook"), "nn-new-notebook-btn");
 		this.newNotebookButton.addEventListener("click", () => this.openNewNotebookForm());
 
-		this.newNotebookInput = h("input", { type: "text", class: "nn-input nn-new-notebook-input", placeholder: "Notebook name", "aria-label": "Notebook name", maxlength: 200 });
+		this.newNotebookInput = h("input", { type: "text", class: "nn-input nn-new-notebook-input", placeholder: t("Notebook name"), "aria-label": t("Notebook name"), maxlength: 200 });
 		this.newNotebookError = h("div", { class: "nn-new-notebook-error nn-field-error", hidden: true });
 		this.newNotebookParentHint = h("div", { class: "nn-new-notebook-parent", hidden: true });
-		const createNotebook = h("button", { type: "submit", class: "nn-button nn-button--primary nn-button--small", text: "Create" });
-		const cancelNotebook = h("button", { type: "button", class: "nn-button nn-button--small nn-new-notebook-cancel", text: "Cancel" });
+		const createNotebook = h("button", { type: "submit", class: "nn-button nn-button--primary nn-button--small", text: t("Create") });
+		const cancelNotebook = h("button", { type: "button", class: "nn-button nn-button--small nn-new-notebook-cancel", text: t("Cancel") });
 		cancelNotebook.addEventListener("click", () => this.closeNewNotebookForm());
 		this.newNotebookForm = h(
 			"form",
@@ -206,18 +232,18 @@ export class App {
 			}
 		});
 
-		const settingsButton = h("button", { type: "button", class: "nn-nav-item nn-settings-btn", "aria-haspopup": "menu" }, icon("settings"), h("span", { class: "nn-nav-item__label", text: "Display settings" }));
+		const settingsButton = h("button", { type: "button", class: "nn-nav-item nn-settings-btn", "aria-haspopup": "menu" }, icon("settings"), h("span", { class: "nn-nav-item__label", text: t("Display settings") }));
 		settingsButton.addEventListener("click", () => showMenu(settingsButton, () => this.settingsEntries(), { align: "start" }));
 
 		const navigation = h(
 			"nav",
-			{ class: "nn-navigation", "aria-label": "Notebooks" },
+			{ class: "nn-navigation", "aria-label": t("Notebooks") },
 			h("div", { class: "nn-navigation__header" }, newNoteButton),
 			h(
 				"div",
 				{ class: "nn-navigation__scroll" },
 				this.navList,
-				h("div", { class: "nn-nav-caption" }, h("h2", { class: "nn-nav-caption__text", text: "Notebooks" }), this.newNotebookButton),
+				h("div", { class: "nn-nav-caption" }, h("h2", { class: "nn-nav-caption__text", text: t("Notebooks") }), this.newNotebookButton),
 				this.newNotebookForm,
 				this.notebookList,
 			),
@@ -227,16 +253,16 @@ export class App {
 		navBackdrop.addEventListener("click", () => this.setNavOpen(false));
 
 		// --- Note list column --------------------------------------------
-		const navToggle = iconButton("menu", "Show notebooks", "nn-nav-toggle");
+		const navToggle = iconButton("menu", t("Show notebooks"), "nn-nav-toggle");
 		navToggle.addEventListener("click", () => this.setNavOpen(!this.root.classList.contains("nn-app--nav-open")));
 		this.listTitle = h("h1", { class: "nn-list-header__title" });
 		this.listCount = h("span", { class: "nn-list-header__count" });
 		this.offlineIndicator = h("div", { class: "nn-sync-status", role: "status", "aria-live": "polite", hidden: true });
-		const listNewNote = iconButton("newNote", "New note", "nn-list-new-note");
+		const listNewNote = iconButton("newNote", t("New note"), "nn-list-new-note");
 		listNewNote.addEventListener("click", () => void this.createNote());
 
-		this.searchInput = h("input", { type: "search", class: "nn-search__input", placeholder: "Search all notes", "aria-label": "Search all notes", autocomplete: "off", spellcheck: "false" });
-		this.searchClear = iconButton("close", "Clear search", "nn-search__clear");
+		this.searchInput = h("input", { type: "search", class: "nn-search__input", placeholder: t("Search all notes"), "aria-label": t("Search all notes"), autocomplete: "off", spellcheck: "false" });
+		this.searchClear = iconButton("close", t("Clear search"), "nn-search__clear");
 		this.searchClear.hidden = true;
 		this.searchInput.addEventListener("input", () => {
 			this.query = this.searchInput.value;
@@ -262,12 +288,14 @@ export class App {
 
 		this.listPane = h(
 			"section",
-			{ class: "nn-list-pane", "aria-label": "Notes" },
+			{ class: "nn-list-pane", "aria-label": t("Notes") },
 			h(
 				"div",
 				{ class: "nn-list-header" },
 				navToggle,
 				h("div", { class: "nn-list-header__heading" }, this.listTitle, this.listCount),
+				// Sample notes, not the user's own - say so on every screen.
+				isDemoHost() ? h("span", { class: "nn-demo-badge", text: t("Demo") }) : null,
 				listNewNote,
 			),
 			this.offlineIndicator,
@@ -277,7 +305,7 @@ export class App {
 
 		this.setupListFileDrop();
 
-		const resizeHandle = h("div", { class: "nn-list-resize-handle", role: "separator", "aria-orientation": "vertical", "aria-label": "Resize the note list" });
+		const resizeHandle = h("div", { class: "nn-list-resize-handle", role: "separator", "aria-orientation": "vertical", "aria-label": t("Resize the note list") });
 
 		this.root = h("div", { class: "nn-app" }, navigation, navBackdrop, this.listPane, resizeHandle, this.editor.element);
 		if (!window.OC || isNativeHost()) {
@@ -398,7 +426,7 @@ export class App {
 		} catch (error) {
 			// Offline with a cached snapshot is a normal state, not an error.
 			if (!isNetworkError(error) || !this.loaded) {
-				showToast(isNetworkError(error) ? "You're offline and there are no notes on this device yet." : "Couldn't load your notes. Check your connection and try again.", "error");
+				showToast(isNetworkError(error) ? t("You're offline and there are no notes on this device yet.") : t("Couldn't load your notes. Check your connection and try again."), "error");
 			}
 			if (!this.loaded && isNetworkError(error)) {
 				this.loaded = true;
@@ -595,8 +623,8 @@ export class App {
 					}
 					showToast(
 						op.kind === "uploadAsset" && error instanceof UploadTooLargeError
-							? uploadFailureMessage(`"${op.filename}" (added offline)`, error)
-							: `A change made offline couldn't be applied (${op.kind.replace(/([A-Z])/g, " $1").toLowerCase()}) and was skipped.`,
+							? uploadFailureMessage({ kind: "offlineFile", filename: op.filename }, error)
+							: t("A change made offline couldn't be applied ({change}) and was skipped.", { change: outboxChangeName(op.kind) }),
 						"error",
 					);
 				}
@@ -841,11 +869,11 @@ export class App {
 		}
 		const text = offline
 			? pending > 0
-				? `Offline · ${pending} ${pending === 1 ? "change" : "changes"} will sync`
-				: "Offline · changes are saved on this device"
-			: `Syncing ${pending} ${pending === 1 ? "change" : "changes"}…`;
+				? n("Offline · {count} change will sync", "Offline · {count} changes will sync", pending)
+				: t("Offline · changes are saved on this device")
+			: n("Syncing {count} change…", "Syncing {count} changes…", pending);
 		this.offlineIndicator.replaceChildren(icon(offline ? "cloudOff" : "cloudSync", 16), h("span", { text }));
-		this.offlineIndicator.title = offline ? "You're offline. Notes you edit or create are kept on this device and sync automatically when you're back online." : "";
+		this.offlineIndicator.title = offline ? t("You're offline. Notes you edit or create are kept on this device and sync automatically when you're back online.") : "";
 	}
 
 	private findNote(fileId: number): ListNote | undefined {
@@ -865,13 +893,13 @@ export class App {
 
 	private collectionTitle(): string {
 		if (this.query.trim()) {
-			return "Search";
+			return t("Search");
 		}
 		switch (this.collection.kind) {
 			case "all":
-				return "All notes";
+				return t("All notes");
 			case "shared":
-				return "Shared with me";
+				return t("Shared with me");
 			case "notebook":
 				return notebookName(this.collection.path, this.notebooks);
 		}
@@ -886,8 +914,8 @@ export class App {
 
 	private renderNavigation(): void {
 		this.navList.replaceChildren(
-			this.navItem({ kind: "all" }, "allNotes", "All notes", this.notes.length),
-			this.navItem({ kind: "shared" }, "shared", "Shared with me", this.shared.length),
+			this.navItem({ kind: "all" }, "allNotes", t("All notes"), this.notes.length),
+			this.navItem({ kind: "shared" }, "shared", t("Shared with me"), this.shared.length),
 		);
 		const items: HTMLLIElement[] = [];
 		let hiddenBelow: string | null = null;
@@ -939,7 +967,7 @@ export class App {
 				// Every notebook row reserves the chevron's space, so names
 				// line up whether or not a sibling has sub-notebooks.
 				const toggle = tree.hasChildren
-					? iconButton(tree.collapsed ? "chevronRight" : "chevronDown", `${tree.collapsed ? "Expand" : "Collapse"} ${notebook.name}`, "nn-notebook-toggle")
+					? iconButton(tree.collapsed ? "chevronRight" : "chevronDown", tree.collapsed ? t("Expand {name}", { name: notebook.name }) : t("Collapse {name}", { name: notebook.name }), "nn-notebook-toggle")
 					: h("span", { class: "nn-notebook-toggle nn-notebook-toggle--leaf", "aria-hidden": "true" });
 				if (tree.hasChildren) {
 					toggle.setAttribute("aria-expanded", String(!tree.collapsed));
@@ -951,7 +979,7 @@ export class App {
 				li.prepend(toggle);
 				li.classList.add("nn-notebook--nested");
 			}
-			const menuButton = iconButton("more", `More actions for ${notebook.name}`, "nn-nav-item__menu nn-notebook-menu-btn");
+			const menuButton = iconButton("more", t("More actions for {name}", { name: notebook.name }), "nn-nav-item__menu nn-notebook-menu-btn");
 			menuButton.setAttribute("aria-haspopup", "menu");
 			menuButton.addEventListener("click", (event) => {
 				event.stopPropagation();
@@ -1084,18 +1112,18 @@ export class App {
 
 	private notebookMenuEntries(li: HTMLLIElement, notebook: Notebook): MenuEntry[] {
 		const entries: MenuEntry[] = [
-			{ label: "New note here", icon: "newNote", onSelect: () => void this.createNote(notebook.path) },
-			{ label: "New notebook inside", icon: "folderPlus", onSelect: () => this.openNewNotebookForm(notebook.path) },
+			{ label: t("New note here"), icon: "newNote", onSelect: () => void this.createNote(notebook.path) },
+			{ label: t("New notebook inside"), icon: "folderPlus", onSelect: () => this.openNewNotebookForm(notebook.path) },
 		];
 		// The default notebook is the fixed /Notes root - there's no route
 		// that can rename, move or delete it (see NotebookController).
 		if (notebook.path !== DEFAULT_NOTEBOOK_PATH) {
-			entries.push({ label: "Rename", icon: "rename", onSelect: () => this.startRenamingNotebook(li, notebook) });
+			entries.push({ label: t("Rename"), icon: "rename", onSelect: () => this.startRenamingNotebook(li, notebook) });
 			const targets = this.notebookMoveTargets(notebook);
 			if (targets.length > 0) {
-				entries.push({ label: "Move to…", icon: "folderMove", submenu: () => targets });
+				entries.push({ label: t("Move to…"), icon: "folderMove", submenu: () => targets });
 			}
-			entries.push("separator", { label: "Delete notebook", icon: "delete", danger: true, onSelect: () => void this.deleteNotebook(notebook) });
+			entries.push("separator", { label: t("Delete notebook"), icon: "delete", danger: true, onSelect: () => void this.deleteNotebook(notebook) });
 		}
 		return entries;
 	}
@@ -1111,7 +1139,7 @@ export class App {
 			.map((row) => {
 				const here = parentNotebookPath(notebook.path) === row.notebook.path;
 				return {
-					label: row.notebook.path === DEFAULT_NOTEBOOK_PATH ? "Notes (top level)" : row.notebook.name,
+					label: row.notebook.path === DEFAULT_NOTEBOOK_PATH ? t("Notes (top level)") : row.notebook.name,
 					icon: "folder" as const,
 					indent: row.notebook.path === DEFAULT_NOTEBOOK_PATH ? 0 : row.depth,
 					checked: here ? true : undefined,
@@ -1127,21 +1155,21 @@ export class App {
 	private async moveNotebook(path: string, parent: string): Promise<void> {
 		const name = path.split("/").pop() ?? path;
 		if (this.notebooks.some((notebook) => notebook.parent === parent && notebook.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-			showToast(`There's already a notebook called "${name}" there.`, "error");
+			showToast(t("There's already a notebook called \"{name}\" there.", { name }), "error");
 			return;
 		}
 		const op: OutboxOp = { kind: "moveNotebook", path, parent };
 		const outcome = await this.perform(op, () => notebooksApi.move(path, parent));
 		if (!outcome.ok) {
 			const error = outcome.error;
-			showToast(error instanceof Error && error.message.includes("409") ? `There's already a notebook called "${name}" there.` : "Couldn't move the notebook.", "error");
+			showToast(error instanceof Error && error.message.includes("409") ? t("There's already a notebook called \"{name}\" there.", { name }) : t("Couldn't move the notebook."), "error");
 			return;
 		}
 		this.applyOpLocally(op);
 		const moved = `${parent}/${name}`;
 		this.revealNotebook(moved);
 		this.saveCollection();
-		showToast(parent === DEFAULT_NOTEBOOK_PATH ? `Moved "${name}" to the top level` : `Moved "${name}" to ${notebookTrail(parent)}`);
+		showToast(parent === DEFAULT_NOTEBOOK_PATH ? t("Moved \"{name}\" to the top level", { name }) : t("Moved \"{name}\" to {notebook}", { name, notebook: notebookTrail(parent) }));
 		this.renderNavigation();
 		this.renderList();
 		this.editor.refreshMeta();
@@ -1159,7 +1187,7 @@ export class App {
 	}
 
 	private startRenamingNotebook(li: HTMLLIElement, notebook: Notebook): void {
-		const input = h("input", { type: "text", class: "nn-input nn-notebook-rename-input", "aria-label": "Notebook name", value: notebook.name });
+		const input = h("input", { type: "text", class: "nn-input nn-notebook-rename-input", "aria-label": t("Notebook name"), value: notebook.name });
 		const form = h("form", { class: "nn-notebook-rename-form" }, icon("folder"), input);
 		li.replaceChildren(form);
 		input.focus();
@@ -1231,11 +1259,13 @@ export class App {
 	private async deleteNotebook(notebook: Notebook): Promise<void> {
 		const count = this.notes.filter((note) => note.folder !== null && isWithinNotebook(note.folder, notebook.path)).length;
 		const nested = this.notebooks.filter((other) => other.path !== notebook.path && isWithinNotebook(other.path, notebook.path)).length;
-		const contents = [nested > 0 ? `${nested} ${nested === 1 ? "notebook" : "notebooks"}` : null, count > 0 ? `${count} ${count === 1 ? "note" : "notes"}` : null].filter(Boolean).join(" and ");
+		const notebooksInside = nested > 0 ? n("{count} notebook", "{count} notebooks", nested) : null;
+		const notesInside = count > 0 ? n("{count} note", "{count} notes", count) : null;
+		const contents = notebooksInside && notesInside ? t("{notebooks} and {notes}", { notebooks: notebooksInside, notes: notesInside }) : (notebooksInside ?? notesInside);
 		const confirmed = await confirmDialog({
-			title: `Delete "${notebook.name}"?`,
-			message: contents ? `The notebook and the ${contents} in it will be moved to the trash. You can restore them from the Files app's Deleted files.` : "The notebook will be moved to the trash.",
-			confirmLabel: "Delete notebook",
+			title: t("Delete \"{name}\"?", { name: notebook.name }),
+			message: contents ? t("The notebook and the {contents} in it will be moved to the trash. You can restore them from the Files app's Deleted files.", { contents }) : t("The notebook will be moved to the trash."),
+			confirmLabel: t("Delete notebook"),
 			danger: true,
 		});
 		if (!confirmed) {
@@ -1244,7 +1274,7 @@ export class App {
 		const op: OutboxOp = { kind: "deleteNotebook", path: notebook.path };
 		const outcome = await this.perform(op, () => notebooksApi.delete(notebook.path));
 		if (!outcome.ok) {
-			showToast("Couldn't delete the notebook.", "error");
+			showToast(t("Couldn't delete the notebook."), "error");
 			return;
 		}
 		// Before the notebook's notes are dropped from the lists below.
@@ -1265,9 +1295,9 @@ export class App {
 		this.newNotebookForm.hidden = false;
 		this.newNotebookButton.hidden = true;
 		this.newNotebookInput.value = "";
-		this.newNotebookInput.placeholder = parent === DEFAULT_NOTEBOOK_PATH ? "Notebook name" : `Notebook in ${notebookName(parent, this.notebooks)}`;
+		this.newNotebookInput.placeholder = parent === DEFAULT_NOTEBOOK_PATH ? t("Notebook name") : t("Notebook in {name}", { name: notebookName(parent, this.notebooks) });
 		this.newNotebookParentHint.hidden = parent === DEFAULT_NOTEBOOK_PATH;
-		this.newNotebookParentHint.replaceChildren(icon("folder", 16), h("span", { text: `Inside ${notebookTrail(parent)}` }));
+		this.newNotebookParentHint.replaceChildren(icon("folder", 16), h("span", { text: t("Inside {notebook}", { notebook: notebookTrail(parent) }) }));
 		this.newNotebookError.hidden = true;
 		this.newNotebookInput.focus();
 	}
@@ -1293,7 +1323,7 @@ export class App {
 		}
 		this.newNotebookError.hidden = true;
 		if (this.notebooks.some((notebook) => notebook.parent === parent && notebook.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-			this.newNotebookError.textContent = "A notebook with this name already exists.";
+			this.newNotebookError.textContent = t("A notebook with this name already exists.");
 			this.newNotebookError.hidden = false;
 			this.newNotebookInput.focus();
 			return;
@@ -1315,7 +1345,7 @@ export class App {
 		} catch (error) {
 			// Most likely a 409 for a duplicate name - keep the form open
 			// with the name still filled in so it can be adjusted.
-			this.newNotebookError.textContent = error instanceof Error && error.message.includes("409") ? "A notebook with this name already exists." : "Couldn't create that notebook - try again.";
+			this.newNotebookError.textContent = error instanceof Error && error.message.includes("409") ? t("A notebook with this name already exists.") : t("Couldn't create that notebook - try again.");
 			this.newNotebookError.hidden = false;
 			this.newNotebookInput.focus();
 		}
@@ -1329,26 +1359,42 @@ export class App {
 			this.renderList();
 		};
 		return [
-			{ label: "Sort by date edited", keepOpen: true, checked: this.settings.sortOrder === "modified", onSelect: () => update({ sortOrder: "modified" }) },
-			{ label: "Sort by title", keepOpen: true, checked: this.settings.sortOrder === "title", onSelect: () => update({ sortOrder: "title" }) },
+			{ label: t("Sort by date edited"), keepOpen: true, checked: this.settings.sortOrder === "modified", onSelect: () => update({ sortOrder: "modified" }) },
+			{ label: t("Sort by title"), keepOpen: true, checked: this.settings.sortOrder === "title", onSelect: () => update({ sortOrder: "title" }) },
 			"separator",
-			{ label: "Group by date", keepOpen: true, checked: this.settings.groupByDate, onSelect: () => update({ groupByDate: !this.settings.groupByDate }) },
-			{ label: "Compact note list", keepOpen: true, checked: this.settings.compactList, onSelect: () => update({ compactList: !this.settings.compactList }) },
+			{ label: t("Group by date"), keepOpen: true, checked: this.settings.groupByDate, onSelect: () => update({ groupByDate: !this.settings.groupByDate }) },
+			{ label: t("Compact note list"), keepOpen: true, checked: this.settings.compactList, onSelect: () => update({ compactList: !this.settings.compactList }) },
 			// The native apps' account lives in the shell (Keychain).
 			...(isNativeHost()
-				? (["separator", { label: "Sign out", icon: "signOut" as const, onSelect: () => void this.signOut() }] as MenuEntry[])
+				? ([
+						"separator",
+						// Shown by the shell: the notices of the libraries in the app.
+						{ label: t("Open-source licences"), onSelect: () => void postToHost({ type: "showLicenses" }) },
+						{ label: isDemoHost() ? t("Leave the demo") : t("Sign out"), icon: "signOut" as const, onSelect: () => void this.signOut() },
+					] as MenuEntry[])
 				: []),
 			// Offered by the browser once the app is installable (see pwa.ts).
-			...(canInstallApp() ? (["separator", { label: "Install NextNotes as an app", icon: "download" as const, onSelect: () => void installApp() }] as MenuEntry[]) : []),
+			...(canInstallApp() ? (["separator", { label: t("Install NextNotes as an app"), icon: "download" as const, onSelect: () => void installApp() }] as MenuEntry[]) : []),
 		];
 	}
 
 	private async signOut(): Promise<void> {
+		if (isDemoHost()) {
+			const leave = await confirmDialog({
+				title: t("Leave the demo?"),
+				message: t("The sample notes and everything you changed in them are discarded."),
+				confirmLabel: t("Leave the demo"),
+			});
+			if (leave) {
+				postToHost({ type: "signOut" });
+			}
+			return;
+		}
 		const pending = (await outbox.all()).length;
 		const confirmed = await confirmDialog({
-			title: "Sign out of NextNotes?",
-			message: pending > 0 ? `${pending} ${pending === 1 ? "change hasn't" : "changes haven't"} synced yet and will be lost. Notes on the server stay as they are.` : "Notes stay on your server. This device's offline copies are removed.",
-			confirmLabel: "Sign out",
+			title: t("Sign out of NextNotes?"),
+			message: pending > 0 ? n("{count} change hasn't synced yet and will be lost. Notes on the server stay as they are.", "{count} changes haven't synced yet and will be lost. Notes on the server stay as they are.", pending) : t("Notes stay on your server. This device's offline copies are removed."),
+			confirmLabel: t("Sign out"),
 			danger: pending > 0,
 		});
 		if (confirmed) {
@@ -1381,7 +1427,7 @@ export class App {
 	private renderListContent(): void {
 		const { notes, searching } = this.visibleNotes();
 		this.listTitle.textContent = this.collectionTitle();
-		this.listCount.textContent = this.loaded ? `${notes.length} ${notes.length === 1 ? "note" : "notes"}` : "";
+		this.listCount.textContent = this.loaded ? n("{count} note", "{count} notes", notes.length) : "";
 
 		if (!this.loaded) {
 			this.listBody.replaceChildren(h("div", { class: "nn-list-loading", role: "status" }, h("span", { class: "nn-spinner", "aria-hidden": "true" })));
@@ -1412,8 +1458,8 @@ export class App {
 				"div",
 				{ class: "nn-empty-content nn-empty-content--compact nn-empty-list-hint" },
 				h("div", { class: "nn-empty-content__icon" }, icon("search", 48)),
-				h("h2", { class: "nn-empty-content__title", text: "No results" }),
-				h("p", { class: "nn-empty-content__text", text: `Nothing matches "${this.query.trim()}".` }),
+				h("h2", { class: "nn-empty-content__title", text: t("No results") }),
+				h("p", { class: "nn-empty-content__text", text: t("Nothing matches \"{query}\".", { query: this.query.trim() }) }),
 			);
 		}
 		if (this.collection.kind === "shared") {
@@ -1421,18 +1467,18 @@ export class App {
 				"div",
 				{ class: "nn-empty-content nn-empty-content--compact nn-empty-list-hint" },
 				h("div", { class: "nn-empty-content__icon" }, icon("shared", 48)),
-				h("h2", { class: "nn-empty-content__title", text: "Nothing shared yet" }),
-				h("p", { class: "nn-empty-content__text", text: "Notes other people share with you will appear here." }),
+				h("h2", { class: "nn-empty-content__title", text: t("Nothing shared yet") }),
+				h("p", { class: "nn-empty-content__text", text: t("Notes other people share with you will appear here.") }),
 			);
 		}
-		const create = h("button", { type: "button", class: "nn-button nn-button--primary" }, icon("newNote"), h("span", { text: "New note" }));
+		const create = h("button", { type: "button", class: "nn-button nn-button--primary" }, icon("newNote"), h("span", { text: t("New note") }));
 		create.addEventListener("click", () => void this.createNote());
 		return h(
 			"div",
 			{ class: "nn-empty-content nn-empty-content--compact nn-empty-list-hint" },
 			h("div", { class: "nn-empty-content__icon" }, icon("note", 48)),
-			h("h2", { class: "nn-empty-content__title", text: "No notes yet" }),
-			h("p", { class: "nn-empty-content__text", text: "Notes you create here are saved as files in your Nextcloud." }),
+			h("h2", { class: "nn-empty-content__title", text: t("No notes yet") }),
+			h("p", { class: "nn-empty-content__text", text: t("Notes you create here are saved as files in your Nextcloud.") }),
 			create,
 		);
 	}
@@ -1446,7 +1492,7 @@ export class App {
 			role: "button",
 			"aria-current": active ? "true" : undefined,
 			"data-file-id": note.fileId,
-			title: note.sharedBy ? `${note.title} — shared by ${note.sharedBy}` : note.title,
+			title: note.sharedBy ? t("{title} — shared by {name}", { title: note.title, name: note.sharedBy }) : note.title,
 		});
 
 		const meta = h("div", { class: "nn-note-list-item__meta" }, h("span", { class: "nn-note-list-item__date", text: formatListDate(note.updatedAt) }));
@@ -1456,9 +1502,9 @@ export class App {
 
 		let location: HTMLElement | null = null;
 		if (note.fileId < 0) {
-			location = h("div", { class: "nn-note-list-item__location nn-note-list-item__location--pending" }, icon("cloudSync", 14), h("span", { text: "Waiting to sync" }));
+			location = h("div", { class: "nn-note-list-item__location nn-note-list-item__location--pending" }, icon("cloudSync", 14), h("span", { text: t("Waiting to sync") }));
 		} else if (note.sharedBy) {
-			location = h("div", { class: "nn-note-list-item__location" }, icon("shared", 14), h("span", { text: note.sharedBy }), note.readOnly ? h("span", { class: "nn-badge", text: "View only" }) : null);
+			location = h("div", { class: "nn-note-list-item__location" }, icon("shared", 14), h("span", { text: note.sharedBy }), note.readOnly ? h("span", { class: "nn-badge", text: t("View only") }) : null);
 		} else if (showLocation && note.folder) {
 			location = h("div", { class: "nn-note-list-item__location" }, icon("folder", 14), h("span", { text: notebookTrail(note.folder) }));
 		}
@@ -1482,7 +1528,7 @@ export class App {
 		});
 
 		if (own) {
-			const menuButton = iconButton("more", `More actions for ${note.title}`, "nn-note-menu-btn");
+			const menuButton = iconButton("more", t("More actions for {name}", { name: note.title }), "nn-note-menu-btn");
 			menuButton.setAttribute("aria-haspopup", "menu");
 			menuButton.addEventListener("click", (event) => {
 				event.stopPropagation();
@@ -1573,6 +1619,9 @@ export class App {
 		if (local) {
 			note.updatedAt = Math.floor(Date.now() / 1000);
 			this.freshlyCreated.delete(fileId);
+			if (isDemoHost()) {
+				reportDemoSummary(fileId, title, preview);
+			}
 		}
 		document.title = `${title} - NextNotes`;
 		const row = this.listBody.querySelector<HTMLElement>(`.nn-note-list-item[data-file-id="${fileId}"]`);
@@ -1592,8 +1641,8 @@ export class App {
 		row.title = title;
 		const menuButton = row.querySelector<HTMLButtonElement>(".nn-note-menu-btn");
 		if (menuButton) {
-			menuButton.title = `More actions for ${title}`;
-			menuButton.setAttribute("aria-label", `More actions for ${title}`);
+			menuButton.title = t("More actions for {name}", { name: title });
+			menuButton.setAttribute("aria-label", t("More actions for {name}", { name: title }));
 		}
 	}
 
@@ -1606,19 +1655,19 @@ export class App {
 		}
 		const entries: MenuEntry[] = [];
 		if (note.folder !== null) {
-			entries.push({ label: note.pinned ? "Unpin" : "Pin to top", icon: note.pinned ? "pinOff" : "pinOutline", onSelect: () => void this.togglePin(note) });
+			entries.push({ label: note.pinned ? t("Unpin") : t("Pin to top"), icon: note.pinned ? "pinOff" : "pinOutline", onSelect: () => void this.togglePin(note) });
 			if (!fromEditor) {
-				entries.push({ label: "Rename", icon: "rename", onSelect: () => void this.renameNote(fileId) });
+				entries.push({ label: t("Rename"), icon: "rename", onSelect: () => void this.renameNote(fileId) });
 			}
 			const targets = this.moveEntries(fileId);
 			// Just the note's own notebook isn't anywhere to move to.
 			if (targets.length > 1) {
-				entries.push({ label: "Move to…", icon: "folderMove", submenu: () => targets });
+				entries.push({ label: t("Move to…"), icon: "folderMove", submenu: () => targets });
 			}
 		}
-		entries.push({ label: "Share in Files…", icon: "openExternal", onSelect: () => this.share(fileId) });
+		entries.push({ label: t("Share in Files…"), icon: "openExternal", onSelect: () => this.share(fileId) });
 		if (note.folder !== null) {
-			entries.push("separator", { label: "Delete note", icon: "delete", danger: true, onSelect: () => void this.deleteNote(fileId) });
+			entries.push("separator", { label: t("Delete note"), icon: "delete", danger: true, onSelect: () => void this.deleteNote(fileId) });
 		}
 		return entries;
 	}
@@ -1761,7 +1810,7 @@ export class App {
 			if (this.query) {
 				this.clearSearch();
 			}
-			this.notes.unshift({ fileId: created.fileId, title: "New note", preview: "", folder: path, updatedAt: Math.floor(Date.now() / 1000), pinned: false, sharedBy: null, readOnly: false });
+			this.notes.unshift({ fileId: created.fileId, title: t("New note"), preview: "", folder: path, updatedAt: Math.floor(Date.now() / 1000), pinned: false, sharedBy: null, readOnly: false });
 			void this.saveSnapshot();
 			this.setNavOpen(false);
 			this.renderNavigation();
@@ -1774,7 +1823,7 @@ export class App {
 			// Focus once the note has synced, so the user can type right away.
 			this.openNote(created.fileId, { focusEditor: true });
 		} catch {
-			showToast("Couldn't create a new note.", "error");
+			showToast(t("Couldn't create a new note."), "error");
 		}
 	}
 
@@ -1824,7 +1873,7 @@ export class App {
 			return;
 		}
 		this.freshlyCreated.delete(fileId);
-		const title = files[0].name.replace(/\.[^.]+$/, "") || "Dropped files";
+		const title = files[0].name.replace(/\.[^.]+$/, "") || t("Dropped files");
 		editor.chain().focus("end").insertContent(title).run();
 		this.editor.addFilesAtEnd(files);
 	}
@@ -1852,7 +1901,7 @@ export class App {
 			note.pinned = !pinned;
 			this.renderList();
 			this.editor.refreshMeta();
-			showToast("Couldn't update the pin.", "error");
+			showToast(t("Couldn't update the pin."), "error");
 		}
 	}
 
@@ -1864,10 +1913,10 @@ export class App {
 		const outcome = await this.perform({ kind: "moveNote", fileId, folder }, () => notesApi.move(fileId, folder));
 		if (outcome.ok) {
 			note.folder = folder;
-			showToast(`Moved to ${notebookTrail(folder)}`);
+			showToast(t("Moved to {notebook}", { notebook: notebookTrail(folder) }));
 		} else {
 			const error = outcome.error;
-			showToast(error instanceof Error && error.message.includes("409") ? "A note with the same file name already exists there." : "Couldn't move the note.", "error");
+			showToast(error instanceof Error && error.message.includes("409") ? t("A note with the same file name already exists there.") : t("Couldn't move the note."), "error");
 		}
 		this.renderNavigation();
 		this.renderList();
@@ -1880,9 +1929,9 @@ export class App {
 	private async deleteNote(fileId: number): Promise<void> {
 		const note = this.findNote(fileId);
 		const confirmed = await confirmDialog({
-			title: `Delete "${note?.title ?? "this note"}"?`,
-			message: "The note will be moved to the trash. You can restore it from the Files app's Deleted files.",
-			confirmLabel: "Delete note",
+			title: note ? t("Delete \"{name}\"?", { name: note.title }) : t("Delete this note?"),
+			message: t("The note will be moved to the trash. You can restore it from the Files app's Deleted files."),
+			confirmLabel: t("Delete note"),
 			danger: true,
 		});
 		if (!confirmed) {
@@ -1895,7 +1944,7 @@ export class App {
 		} else {
 			const outcome = await this.perform({ kind: "deleteNote", fileId }, () => notesApi.delete(fileId));
 			if (!outcome.ok) {
-				showToast("Couldn't delete the note.", "error");
+				showToast(t("Couldn't delete the note."), "error");
 				return;
 			}
 		}

@@ -9,6 +9,7 @@ import { outbox, resolveFileId } from "../offline/outbox";
 import { notifyOutboxChanged, PENDING_PREFIX, storePendingAsset } from "../offline/pendingAssets";
 import { UploadTooLargeError } from "../api/assetsApi";
 import { formatFileSize } from "./fileAttachment/fileIcon";
+import { t } from "../i18n";
 
 /** Image types the browser can render inline - anything else (HEIC, TIFF,
  * PSD…) becomes an attachment rather than a broken image. */
@@ -29,7 +30,7 @@ function withUsefulName(file: File): File {
 	}
 	const extension = file.type.split("/")[1]?.replace("jpeg", "jpg").replace("svg+xml", "svg") ?? "png";
 	const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, ".");
-	return new File([file], `Pasted image ${stamp}.${extension}`, { type: file.type, lastModified: Date.now() });
+	return new File([file], `${t("Pasted image {stamp}", { stamp })}.${extension}`, { type: file.type, lastModified: Date.now() });
 }
 
 function renderPlaceholder(file: File): HTMLElement {
@@ -52,7 +53,7 @@ function renderPlaceholder(file: File): HTMLElement {
 	spinner.className = "nn-spinner";
 	spinner.setAttribute("aria-hidden", "true");
 	const label = document.createElement("span");
-	label.textContent = INLINE_IMAGE_TYPES.has(file.type) ? "Uploading image…" : `Uploading ${file.name}…`;
+	label.textContent = INLINE_IMAGE_TYPES.has(file.type) ? t("Uploading image…") : t("Uploading {filename}…", { filename: file.name });
 	status.append(spinner, label);
 	el.appendChild(status);
 	return el;
@@ -120,18 +121,32 @@ export function uploadFiles(editor: Editor, noteId: number, files: File[], pos: 
 				if (!editor.isDestroyed) {
 					view.dispatch(view.state.tr.setMeta(uploadPlaceholderKey, { remove: { id } } satisfies PlaceholderMeta));
 				}
-				showToast(uploadFailureMessage(isImage ? "the image" : `"${file.name}"`, error), "error");
+				showToast(uploadFailureMessage(isImage ? { kind: "image" } : { kind: "file", filename: file.name }, error), "error");
 			});
 	}
 }
 
-/** "Couldn't add …" with the reason, when it's one the user can act on. */
-export function uploadFailureMessage(what: string, error: unknown): string {
+/** What an upload that failed was: a pasted/inserted image, a file, or a
+ * file that had been added offline and is uploaded later. */
+export type FailedUpload = { kind: "image" } | { kind: "file" | "offlineFile"; filename: string };
+
+/** "Couldn't add …" with the reason, when it's one the user can act on.
+ * Two whole clauses - what failed, and why - so each translates as one. */
+export function uploadFailureMessage(upload: FailedUpload, error: unknown): string {
+	const what =
+		upload.kind === "image"
+			? t("Couldn't add the image")
+			: upload.kind === "file"
+				? t("Couldn't add \"{filename}\"", { filename: upload.filename })
+				: t("Couldn't add \"{filename}\" (added offline)", { filename: upload.filename });
+	let reason = t("the upload failed");
 	if (error instanceof UploadTooLargeError) {
-		const limit = error.maxBytes ? `the server accepts up to ${formatFileSize(error.maxBytes)} per file` : "that's more than the server accepts";
-		return `Couldn't add ${what} - it's ${formatFileSize(error.size)}, ${limit}.`;
+		const size = formatFileSize(error.size);
+		reason = error.maxBytes
+			? t("it's {size}, the server accepts up to {limit} per file", { size, limit: formatFileSize(error.maxBytes) })
+			: t("it's {size}, that's more than the server accepts", { size });
 	}
-	return `Couldn't add ${what} - the upload failed.`;
+	return t("{what} - {reason}.", { what, reason });
 }
 
 /** Keeps a file added offline on this device and queues its upload. */

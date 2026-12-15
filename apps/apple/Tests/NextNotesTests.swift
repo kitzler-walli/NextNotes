@@ -176,3 +176,180 @@ final class NotebookTreeTests: XCTestCase {
         XCTAssertEqual(rows, ["0:Notes", "0:Archive", "0:Stray", "0:Work", "1:Clients", "2:ACME"])
     }
 }
+
+final class DemoBackendTests: XCTestCase {
+    private let api = "/ocs/v2.php/apps/nextnotes/api/v1"
+
+    private func data(_ response: DemoBackend.Response) throws -> Any {
+        let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: response.body) as? [String: Any])
+        return try XCTUnwrap((envelope["ocs"] as? [String: Any])?["data"])
+    }
+
+    private func form(_ fields: [String: String]) -> Data {
+        var components = URLComponents()
+        components.queryItems = fields.map { URLQueryItem(name: $0.key, value: $0.value) }
+        // Like URLSearchParams in the page: a literal "+" is escaped.
+        return Data((components.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
+    }
+
+    private func send(_ backend: DemoBackend, _ method: String, _ path: String, _ fields: [String: String] = [:], query: String? = nil) -> DemoBackend.Response {
+        backend.respond(method: method, path: api + path, query: query, contentType: "application/x-www-form-urlencoded", body: fields.isEmpty ? nil : form(fields))
+    }
+
+    func testTheBundledLibrariesLoadInBothLanguages() throws {
+        for language in ["en", "de-AT"] {
+            let backend = DemoBackend(language: language)
+            let notes = try XCTUnwrap(data(send(backend, "GET", "/notes")) as? [[String: Any]])
+            XCTAssertEqual(notes.count, 8, language)
+            let notebooks = try XCTUnwrap(data(send(backend, "GET", "/notebooks")) as? [[String: Any]])
+            XCTAssertEqual(notebooks.first?["path"] as? String, "/Notes")
+            XCTAssertEqual(notebooks.count, 7, language)
+            // Every note opens: a document, and the Yjs state the editor loads.
+            for note in notes {
+                let id = try XCTUnwrap(note["fileId"] as? Int)
+                let state = try XCTUnwrap(data(send(backend, "GET", "/notes/\(id)/state")) as? [String: Any])
+                XCTAssertFalse((state["crdtBase64"] as? String ?? "").isEmpty)
+                XCTAssertTrue(notebooks.contains { $0["path"] as? String == note["folder"] as? String })
+            }
+        }
+        let german = try XCTUnwrap(data(send(DemoBackend(language: "de"), "GET", "/notes")) as? [[String: Any]])
+        XCTAssertTrue(german.contains { $0["title"] as? String == "Willkommen bei NextNotes" })
+    }
+
+    func testEveryAssetADemoNoteRefersToIsServed() throws {
+        let backend = DemoBackend(language: "en")
+        let notes = try XCTUnwrap(data(send(backend, "GET", "/notes")) as? [[String: Any]])
+        var found = 0
+        for note in notes {
+            let id = try XCTUnwrap(note["fileId"] as? Int)
+            let detail = send(backend, "GET", "/notes/\(id)")
+            let json = String(decoding: detail.body, as: UTF8.self).replacingOccurrences(of: "\\/", with: "/")
+            for match in json.matches(of: #/(/ocs/v2\.php/apps/nextnotes/api/v1/notes/\d+/assets/[a-z]+/[^"]+)"/#) {
+                let path = String(match.1).removingPercentEncoding ?? String(match.1)
+                XCTAssertNotNil(backend.assetData(path: path), path)
+                found += 1
+            }
+            for match in json.matches(of: #/"shapesRef":"([^"]+)"/#) {
+                XCTAssertNotNil(backend.assetData(path: "\(api)/notes/\(id)/assets/shapes/\(match.1)"), String(match.1))
+                found += 1
+            }
+        }
+        XCTAssertGreaterThanOrEqual(found, 6)
+    }
+
+    func testNotesCanBeCreatedPinnedMovedRetitledAndDeleted() throws {
+        let backend = DemoBackend(language: "en")
+        let created = try XCTUnwrap(data(send(backend, "POST", "/notes", ["path": "/Notes/Work", "title": "Untitled note"])) as? [String: Any])
+        let id = try XCTUnwrap(created["fileId"] as? Int)
+        XCTAssertEqual(created["folder"] as? String, "/Notes/Work")
+        XCTAssertEqual(send(backend, "POST", "/notes", ["path": "/Elsewhere"]).status, 400)
+
+        XCTAssertEqual((try data(send(backend, "PUT", "/notes/\(id)/pin", ["pinned": "1"])) as? [String: Any])?["pinned"] as? Bool, true)
+        XCTAssertEqual(send(backend, "PUT", "/notes/\(id)/move", ["folder": "/Notes/Nowhere"]).status, 400)
+        XCTAssertEqual(send(backend, "PUT", "/notes/\(id)/move", ["folder": "/Notes/Travel"]).status, 200)
+        XCTAssertEqual(send(backend, "PUT", "/notes/\(id)/demo-summary", ["title": "Shopping & more", "excerpt": "Milk + eggs"]).status, 200)
+
+        let listed = try XCTUnwrap((data(send(backend, "GET", "/notes")) as? [[String: Any]])?.first { $0["fileId"] as? Int == id })
+        XCTAssertEqual(listed["title"] as? String, "Shopping & more")
+        XCTAssertEqual(listed["excerpt"] as? String, "Milk + eggs")
+        XCTAssertEqual(listed["folder"] as? String, "/Notes/Travel")
+        XCTAssertEqual(listed["pinned"] as? Bool, true)
+
+        XCTAssertEqual(send(backend, "DELETE", "/notes/\(id)").status, 200)
+        XCTAssertEqual(send(backend, "GET", "/notes/\(id)").status, 404)
+    }
+
+    func testRenamingAndDeletingANotebookTakesItsNotesAlong() throws {
+        let backend = DemoBackend(language: "en")
+        XCTAssertEqual(send(backend, "POST", "/notebooks", ["name": "Work", "parent": "/Notes"]).status, 409)
+        XCTAssertEqual(send(backend, "POST", "/notebooks", ["name": "Archive", "parent": "/Notes"]).status, 201)
+        XCTAssertEqual(send(backend, "PUT", "/notebooks/rename", ["path": "/Notes/Work", "newName": "Office"]).status, 200)
+        var notebooks = try XCTUnwrap(data(send(backend, "GET", "/notebooks")) as? [[String: Any]]).compactMap { $0["path"] as? String }
+        XCTAssertTrue(notebooks.contains("/Notes/Office/Projects"))
+        XCTAssertFalse(notebooks.contains { $0.hasPrefix("/Notes/Work") })
+        var notes = try XCTUnwrap(data(send(backend, "GET", "/notes")) as? [[String: Any]])
+        XCTAssertTrue(notes.contains { $0["folder"] as? String == "/Notes/Office/Projects" })
+
+        // A notebook can't move into itself; the default one can't be deleted.
+        XCTAssertEqual(send(backend, "PUT", "/notebooks/move", ["path": "/Notes/Office", "parent": "/Notes/Office/Projects"]).status, 400)
+        XCTAssertEqual(send(backend, "DELETE", "/notebooks", query: "path=%2FNotes").status, 400)
+
+        XCTAssertEqual(send(backend, "DELETE", "/notebooks", query: "path=%2FNotes%2FOffice").status, 200)
+        notebooks = try XCTUnwrap(data(send(backend, "GET", "/notebooks")) as? [[String: Any]]).compactMap { $0["path"] as? String }
+        XCTAssertFalse(notebooks.contains { $0.hasPrefix("/Notes/Office") })
+        notes = try XCTUnwrap(data(send(backend, "GET", "/notes")) as? [[String: Any]])
+        XCTAssertEqual(notes.count, 6)
+    }
+
+    func testAnUploadIsStoredAndServedBack() throws {
+        let backend = DemoBackend(language: "en")
+        let boundary = "----NextNotesFormBoundaryx1"
+        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"pic ture.png\"\r\nContent-Type: image/png\r\n\r\n".utf8)
+        let bytes = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0xFF])
+        body.append(bytes)
+        body.append(Data("\r\n--\(boundary)\r\nContent-Disposition: form-data; name=\"kind\"\r\n\r\nasset\r\n--\(boundary)--\r\n".utf8))
+        let response = backend.respond(method: "POST", path: "\(api)/notes/1001/assets", query: nil, contentType: "multipart/form-data; boundary=\(boundary)", body: body)
+        XCTAssertEqual(response.status, 201)
+        let stored = try XCTUnwrap(data(response) as? [String: Any])
+        XCTAssertEqual(stored["kind"] as? String, "asset")
+        let url = try XCTUnwrap(stored["url"] as? String)
+        let served = backend.respond(method: "GET", path: url, query: nil, contentType: nil, body: nil)
+        XCTAssertEqual(served.status, 200)
+        XCTAssertEqual(served.headers["Content-Type"], "image/png")
+        XCTAssertEqual(served.body, bytes)
+        // Another note's id doesn't reach it.
+        XCTAssertNil(backend.assetData(path: url.replacingOccurrences(of: "/notes/1001/", with: "/notes/1002/")))
+    }
+
+    func testNothingOutsideTheNotesAPIIsAnswered() {
+        let backend = DemoBackend(language: "en")
+        XCTAssertEqual(backend.respond(method: "GET", path: "/ocs/v2.php/cloud/user", query: nil, contentType: nil, body: nil).status, 404)
+        XCTAssertEqual(backend.respond(method: "GET", path: "/remote.php/dav/files/demo/", query: nil, contentType: nil, body: nil).status, 404)
+    }
+}
+
+final class LocalizationTests: XCTestCase {
+    private func german() throws -> Bundle {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"), "the app has no German localization")
+        return try XCTUnwrap(Bundle(path: path))
+    }
+
+    func testGermanStringsResolve() throws {
+        let de = try german()
+        XCTAssertEqual(de.localizedString(forKey: "Sign In", value: nil, table: nil), "Anmelden")
+        XCTAssertEqual(de.localizedString(forKey: "Try the Demo", value: nil, table: nil), "Demo ausprobieren")
+        XCTAssertEqual(de.localizedString(forKey: "Server address", value: nil, table: nil), "Serveradresse")
+        XCTAssertEqual(de.localizedString(forKey: "New Notebook", value: nil, table: nil), "Neues Notizbuch")
+        // Product and placeholder names stay as they are.
+        XCTAssertEqual(de.localizedString(forKey: "NextNotes", value: nil, table: nil), "NextNotes")
+    }
+
+    func testGermanStringsWithValuesAndPlurals() throws {
+        let de = try german()
+        let failed = String(format: de.localizedString(forKey: "Couldn't connect to %@. Check your connection and try again.", value: nil, table: nil), "cloud.example.com")
+        XCTAssertEqual(failed, "Verbindung zu cloud.example.com nicht möglich. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.")
+        let format = de.localizedString(forKey: "%lld images", value: nil, table: nil)
+        XCTAssertEqual(String(format: format, locale: Locale(identifier: "de"), 1), "1 Bild")
+        XCTAssertEqual(String(format: format, locale: Locale(identifier: "de"), 3), "3 Bilder")
+    }
+
+    /// Every string the code looks up has a German entry: a key missing
+    /// from the catalog comes back unchanged, which this would catch for
+    /// the strings built in code (SwiftUI literals are covered by the
+    /// catalog's own list).
+    func testNoGermanEntryIsMissingForTheStringsBuiltInCode() throws {
+        let de = try german()
+        let keys = [
+            "That doesn't look like a server address.", "No Nextcloud server was found at that address.",
+            "The sign-in wasn't completed in time. Please try again.", "Couldn't reach that server (%@).",
+            "NextNotes isn't installed on %@. Ask the server's administrator to install the NextNotes app from the Nextcloud App Store.",
+            "NextNotes on %@ isn't set up yet. Its administrator needs to finish the setup under Administration settings → NextNotes.",
+            "this server", "your server", "Your session has ended. Please sign in again.", "Image", "Couldn't open “%@”",
+            "The file couldn't be loaded. Check the connection and try again.",
+        ]
+        for key in keys {
+            XCTAssertNotEqual(de.localizedString(forKey: key, value: "\u{1}missing", table: nil), "\u{1}missing", key)
+            XCTAssertNotEqual(de.localizedString(forKey: key, value: nil, table: nil), key, key)
+        }
+    }
+}

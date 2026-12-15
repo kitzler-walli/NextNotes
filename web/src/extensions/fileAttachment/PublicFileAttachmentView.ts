@@ -3,6 +3,7 @@ import type { FileAttachmentAttrs } from "@nextnotes/shared";
 import { fileIconFor, formatFileSize } from "./fileIcon";
 import { icon as renderIcon } from "../../ui/icons";
 import { safeAttachmentHref } from "./safeAttachmentHref";
+import { t } from "../../i18n";
 
 interface NodeViewReturn {
 	dom: HTMLElement;
@@ -33,7 +34,7 @@ export function createPublicFileAttachmentView(props: NodeViewRendererProps): No
 
 	const name = document.createElement("span");
 	name.className = "nn-file-attachment__name";
-	name.textContent = attrs.filename || "Untitled file";
+	name.textContent = attrs.filename || t("Untitled file");
 	link.appendChild(name);
 
 	const size = document.createElement("span");

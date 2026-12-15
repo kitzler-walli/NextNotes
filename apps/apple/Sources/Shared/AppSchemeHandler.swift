@@ -21,11 +21,14 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     private let account: Account
     private let session: URLSession
     private let cache: AssetDiskCache
+    /// Demo mode: answers what would otherwise go to the server.
+    private let demo: DemoBackend?
     private var tasks: [ObjectIdentifier: URLSessionTask] = [:]
     private let lock = NSLock()
 
-    init(account: Account, webRoot: URL = Bundle.main.url(forResource: "web", withExtension: nil)!, cache: AssetDiskCache = .shared) {
+    init(account: Account, demo: DemoBackend? = nil, webRoot: URL = Bundle.main.url(forResource: "web", withExtension: nil)!, cache: AssetDiskCache = .shared) {
         self.account = account
+        self.demo = demo
         self.webRoot = webRoot
         self.cache = cache
         let configuration = URLSessionConfiguration.default
@@ -77,6 +80,13 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
         case .bundled(let name):
             serveBundled(name, url: url, task: urlSchemeTask)
         case .proxied(let target):
+            if let demo {
+                let request = urlSchemeTask.request
+                let answer = demo.respond(method: request.httpMethod ?? "GET", path: url.path, query: url.query(percentEncoded: true),
+                                          contentType: request.value(forHTTPHeaderField: "Content-Type"), body: Self.body(of: request))
+                respond(urlSchemeTask, url: url, status: answer.status, headers: answer.headers, body: answer.body)
+                return
+            }
             proxy(urlSchemeTask, to: target)
         }
     }

@@ -9,6 +9,7 @@ use OCA\NextNotes\Service\NextNotesConfig;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\IL10N;
 use OCP\IRequest;
 
 /**
@@ -21,6 +22,7 @@ class AdminController extends Controller {
 		IRequest $request,
 		private NextNotesConfig $config,
 		private MimeTypeRegistry $mimeTypes,
+		private IL10N $l10n,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -29,7 +31,8 @@ class AdminController extends Controller {
 		$url = trim($collabWsUrl);
 		if (!NextNotesConfig::isValidCollabWsUrl($url)) {
 			return new DataResponse(
-				['message' => 'Enter a path on this server such as /notes-sync, or a full address starting with wss://.'],
+				// Shown as is by the settings page (web/src/admin.ts).
+				['message' => $this->l10n->t('Enter a path on this server such as /notes-sync, or a full address starting with wss://.')],
 				Http::STATUS_BAD_REQUEST,
 			);
 		}

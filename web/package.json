@@ -6,8 +6,9 @@
     "build": "webpack --node-env production --progress",
     "dev": "webpack --node-env development --progress",
     "watch": "webpack --node-env development --progress --watch",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build:native": "webpack --node-env production && node scripts/copy-native.mjs"
+    "typecheck": "tsc -p tsconfig.json --noEmit && node scripts/check-l10n.mjs",
+    "build:native": "webpack --node-env production && node scripts/copy-native.mjs",
+    "check:l10n": "node scripts/check-l10n.mjs"
   },
   "dependencies": {
     "@hocuspocus/provider": "^2.15.0",

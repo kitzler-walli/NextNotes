@@ -12,6 +12,7 @@ use OCA\Files\Event\LoadAdditionalScriptsEvent;
 use OCA\NextNotes\Listener\CspListener;
 use OCA\NextNotes\Listener\LoadViewerScript;
 use OCA\NextNotes\Listener\NoteFileListener;
+use OCA\NextNotes\Listener\UserDeletedListener;
 use OCA\NextNotes\Preview\NNoteProvider;
 use OCA\NextNotes\Share\PublicShareTemplateProvider;
 use OCP\Files\Events\Node\NodeCopiedEvent;
@@ -21,6 +22,7 @@ use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\IUserSession;
 use OCP\Security\CSP\AddContentSecurityPolicyEvent;
+use OCP\User\Events\UserDeletedEvent;
 use Psr\Container\ContainerInterface;
 
 class Application extends App implements IBootstrap {
@@ -43,6 +45,8 @@ class Application extends App implements IBootstrap {
 		foreach ([NodeDeletedEvent::class, NodeRenamedEvent::class, NodeCopiedEvent::class, NodeCreatedEvent::class, NodeWrittenEvent::class, \OCA\Files_Trashbin\Events\NodeRestoredEvent::class] as $event) {
 			$context->registerEventListener($event, NoteFileListener::class);
 		}
+
+		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 
 		$context->registerPublicShareTemplateProvider(PublicShareTemplateProvider::class);
 	}

@@ -56,6 +56,11 @@ final class AppModel: ObservableObject {
         if let text = env["NN_TEST_SHARE_TEXT"] {
             try? SharedInbox.store(SharedContent(text: text, url: "", notebookPath: "/Notes", files: []), files: [])
         }
+        // NN_DEMO=1 starts in the demo (for screenshots).
+        if env["NN_DEMO"] == "1" {
+            startDemo()
+            return
+        }
         #endif
         if let saved = store.load() {
             // Re-saving moves an account stored before the keychain group
@@ -102,7 +107,7 @@ final class AppModel: ObservableObject {
                 if let loginError = error as? LoginFlowV2.LoginError {
                     signInError = loginError.errorDescription
                 } else {
-                    signInError = "Couldn't reach that server (\(error.localizedDescription))."
+                    signInError = String(localized: "Couldn't reach that server (\(error.localizedDescription)).")
                 }
             }
         }
@@ -128,6 +133,28 @@ final class AppModel: ObservableObject {
         session.presentationContextProvider = presentationContext
         session.start()
         authSession = session
+    }
+
+    // MARK: Demo
+
+    /// True while the app runs on the sample notes (see DemoBackend).
+    @Published private(set) var isDemo = false
+
+    /// Runs the app on sample notes, without a server or an account.
+    func startDemo() {
+        cancelSignIn()
+        signInError = nil
+        isDemo = true
+        let config = ClientConfig(collabWsUrl: "", user: .init(uid: "demo", displayName: "Demo"))
+        phase = .ready(WebAppController(account: DemoBackend.account, config: config, platform: Self.platform, demo: DemoBackend()) { [weak self] in
+            self?.leaveDemo()
+        })
+    }
+
+    /// Back to the sign-in screen; the demo's notes are gone with its web view.
+    func leaveDemo() {
+        isDemo = false
+        phase = .signedOut
     }
 
     // MARK: Session
@@ -161,8 +188,12 @@ final class AppModel: ObservableObject {
             launch(account, config: config)
         } catch let error as URLError where error.code == .userAuthenticationRequired {
             sessionEnded()
+        } catch ServerProblem.notInstalled {
+            phase = .failed(String(localized: "NextNotes isn't installed on \(account.server.host ?? String(localized: "this server")). Ask the server's administrator to install the NextNotes app from the Nextcloud App Store."))
+        } catch ServerProblem.notSetUp {
+            phase = .failed(String(localized: "NextNotes on \(account.server.host ?? String(localized: "this server")) isn't set up yet. Its administrator needs to finish the setup under Administration settings → NextNotes."))
         } catch {
-            phase = .failed("Couldn't connect to \(account.server.host ?? "your server"). Check your connection and try again.")
+            phase = .failed(String(localized: "Couldn't connect to \(account.server.host ?? String(localized: "your server")). Check your connection and try again."))
         }
     }
 
@@ -182,7 +213,7 @@ final class AppModel: ObservableObject {
     private func sessionEnded() {
         store.delete()
         account = nil
-        signInError = "Your session has ended. Please sign in again."
+        signInError = String(localized: "Your session has ended. Please sign in again.")
         phase = .signedOut
     }
 

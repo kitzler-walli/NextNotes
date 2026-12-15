@@ -9,6 +9,17 @@ struct ClientConfig: Codable, Equatable {
     }
     let collabWsUrl: String
     let user: User
+    /// False while the server's administrator hasn't set NextNotes up yet
+    /// (no sync server). Nil from servers older than 1.0.
+    var configured: Bool? = nil
+}
+
+/// Why the app can't start on a server that was reached and accepted the sign-in.
+enum ServerProblem: Error, Equatable {
+    /// The server has no NextNotes app (or it is disabled).
+    case notInstalled
+    /// NextNotes is installed, but its sync server isn't configured.
+    case notSetUp
 }
 
 struct ServerAPI {
@@ -21,11 +32,19 @@ struct ServerAPI {
         authorize(&request)
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 404 {
+            // Nextcloud answered, but has no such app route.
+            throw ServerProblem.notInstalled
+        }
         guard status == 200 else {
             throw URLError(status == 401 ? .userAuthenticationRequired : .badServerResponse)
         }
         struct Envelope: Decodable { struct OCS: Decodable { let data: ClientConfig }; let ocs: OCS }
-        return try JSONDecoder().decode(Envelope.self, from: data).ocs.data
+        let config = try JSONDecoder().decode(Envelope.self, from: data).ocs.data
+        if config.configured == false || config.collabWsUrl.isEmpty {
+            throw ServerProblem.notSetUp
+        }
+        return config
     }
 
     /// Revokes this device's app password on the server (sign out).

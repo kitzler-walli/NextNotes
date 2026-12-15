@@ -1,0 +1,24 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "comment": "Shown by the system when the app first asks for the camera.",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NextNotes uses the camera to add photos to your notes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NextNotes verwendet die Kamera, um Fotos zu Ihren Notizen hinzuzufügen."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

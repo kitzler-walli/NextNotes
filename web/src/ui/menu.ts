@@ -1,5 +1,6 @@
 import { h } from "./dom";
 import { icon, type IconName } from "./icons";
+import { t } from "../i18n";
 
 export interface MenuAction {
 	label: string;
@@ -47,7 +48,7 @@ export function showMenu(anchor: HTMLElement, entries: () => MenuEntry[], option
 		inSubmenu = isSubmenu;
 		popover.replaceChildren();
 		if (isSubmenu) {
-			const back = h("button", { type: "button", class: "nn-menu__item nn-menu__item--back", role: "menuitem" }, icon("back"), h("span", { text: "Back" }));
+			const back = h("button", { type: "button", class: "nn-menu__item nn-menu__item--back", role: "menuitem" }, icon("back"), h("span", { text: t("Back") }));
 			back.addEventListener("click", (event) => {
 				event.stopPropagation();
 				goBack();

@@ -7,6 +7,7 @@ import { showMenu, type MenuEntry } from "../ui/menu";
 import { extractTitleAndPreview, formatLongDate } from "./model";
 import { isOnline, onConnectivityChange } from "../offline/connectivity";
 import { resolveFileId } from "../offline/outbox";
+import { t } from "../i18n";
 
 /** How long to wait for a note to finish its initial Yjs sync before
  * giving up and showing an error - covers a stale/nonexistent deep-link
@@ -49,11 +50,11 @@ type Chain = any;
 /** data-block-type -> the isActive() check that means "this is the
  * current block's style". */
 const BLOCK_TYPES = [
-	{ id: "title", label: "Title", isActive: (e: EditorHandle["editor"]) => e.isActive("heading", { level: 1 }), apply: (c: Chain) => c.setHeading({ level: 1 }) },
-	{ id: "heading", label: "Heading", isActive: (e: EditorHandle["editor"]) => e.isActive("heading", { level: 2 }), apply: (c: Chain) => c.setHeading({ level: 2 }) },
-	{ id: "subheading", label: "Subheading", isActive: (e: EditorHandle["editor"]) => e.isActive("heading", { level: 3 }), apply: (c: Chain) => c.setHeading({ level: 3 }) },
-	{ id: "body", label: "Body", isActive: (e: EditorHandle["editor"]) => e.isActive("paragraph") && !e.isActive("bulletList") && !e.isActive("orderedList") && !e.isActive("blockquote"), apply: (c: Chain) => c.setParagraph() },
-	{ id: "code", label: "Monospaced", isActive: (e: EditorHandle["editor"]) => e.isActive("codeBlock"), apply: (c: Chain) => c.toggleCodeBlock() },
+	{ id: "title", label: t("Title"), isActive: (e: EditorHandle["editor"]) => e.isActive("heading", { level: 1 }), apply: (c: Chain) => c.setHeading({ level: 1 }) },
+	{ id: "heading", label: t("Heading"), isActive: (e: EditorHandle["editor"]) => e.isActive("heading", { level: 2 }), apply: (c: Chain) => c.setHeading({ level: 2 }) },
+	{ id: "subheading", label: t("Subheading"), isActive: (e: EditorHandle["editor"]) => e.isActive("heading", { level: 3 }), apply: (c: Chain) => c.setHeading({ level: 3 }) },
+	{ id: "body", label: t("Body"), isActive: (e: EditorHandle["editor"]) => e.isActive("paragraph") && !e.isActive("bulletList") && !e.isActive("orderedList") && !e.isActive("blockquote"), apply: (c: Chain) => c.setParagraph() },
+	{ id: "code", label: t("Monospaced"), isActive: (e: EditorHandle["editor"]) => e.isActive("codeBlock"), apply: (c: Chain) => c.toggleCodeBlock() },
 ] as const;
 
 export class EditorPane {
@@ -83,14 +84,14 @@ export class EditorPane {
 	private readonly attachmentInput: HTMLInputElement;
 
 	constructor(private readonly callbacks: EditorPaneCallbacks) {
-		const back = iconButton("back", "Back to notes", "nn-editor-back");
+		const back = iconButton("back", t("Back to notes"), "nn-editor-back");
 		back.addEventListener("click", () => callbacks.onBack());
 
 		this.styleButton = h("button", {
 			type: "button",
 			class: "nn-icon-btn nn-style-menu-btn",
-			title: "Text style",
-			"aria-label": "Text style",
+			title: t("Text style"),
+			"aria-label": t("Text style"),
 			"aria-haspopup": "menu",
 			"aria-expanded": "false",
 		});
@@ -107,15 +108,15 @@ export class EditorPane {
 
 		this.imageInput = h("input", { type: "file", accept: "image/*", hidden: true, class: "nn-image-input" });
 		this.attachmentInput = h("input", { type: "file", hidden: true, class: "nn-attachment-input" });
-		const insertImage = iconButton("image", "Insert image", "nn-insert-image");
+		const insertImage = iconButton("image", t("Insert image"), "nn-insert-image");
 		insertImage.addEventListener("click", () => this.imageInput.click());
-		const insertAttachment = iconButton("paperclip", "Attach a file", "nn-insert-attachment");
+		const insertAttachment = iconButton("paperclip", t("Attach a file"), "nn-insert-attachment");
 		insertAttachment.addEventListener("click", () => this.attachmentInput.click());
-		const insertTable = iconButton("table", "Insert table", "nn-insert-table");
+		const insertTable = iconButton("table", t("Insert table"), "nn-insert-table");
 		insertTable.addEventListener("click", () => this.run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true })));
-		const undo = iconButton("undo", "Undo (Ctrl+Z)", "nn-undo");
+		const undo = iconButton("undo", t("Undo (Ctrl+Z)"), "nn-undo");
 		undo.addEventListener("click", () => this.run((c) => c.undo()));
-		const redo = iconButton("redo", "Redo (Ctrl+Shift+Z)", "nn-redo");
+		const redo = iconButton("redo", t("Redo (Ctrl+Shift+Z)"), "nn-redo");
 		redo.addEventListener("click", () => this.run((c) => c.redo()));
 		this.undoButton = undo;
 		this.redoButton = redo;
@@ -127,32 +128,32 @@ export class EditorPane {
 		};
 		this.tableGroup = h(
 			"div",
-			{ class: "nn-toolbar__group nn-table-controls", hidden: true, role: "group", "aria-label": "Table" },
-			tableButton("tableAddRow", "Add row below", "nn-table-add-row", (c) => c.addRowAfter()),
-			tableButton("tableAddColumn", "Add column after", "nn-table-add-col", (c) => c.addColumnAfter()),
-			tableButton("tableDeleteRow", "Delete row", "nn-table-delete-row", (c) => c.deleteRow()),
-			tableButton("tableDeleteColumn", "Delete column", "nn-table-delete-col", (c) => c.deleteColumn()),
-			tableButton("tableDelete", "Delete table", "nn-table-delete nn-icon-btn--danger", (c) => c.deleteTable()),
+			{ class: "nn-toolbar__group nn-table-controls", hidden: true, role: "group", "aria-label": t("Table") },
+			tableButton("tableAddRow", t("Add row below"), "nn-table-add-row", (c) => c.addRowAfter()),
+			tableButton("tableAddColumn", t("Add column after"), "nn-table-add-col", (c) => c.addColumnAfter()),
+			tableButton("tableDeleteRow", t("Delete row"), "nn-table-delete-row", (c) => c.deleteRow()),
+			tableButton("tableDeleteColumn", t("Delete column"), "nn-table-delete-col", (c) => c.deleteColumn()),
+			tableButton("tableDelete", t("Delete table"), "nn-table-delete nn-icon-btn--danger", (c) => c.deleteTable()),
 		);
 
 		this.formatGroup = h(
 			"div",
 			{ class: "nn-toolbar__format" },
-			h("div", { class: "nn-toolbar__group", role: "group", "aria-label": "Text style" }, this.styleButton),
-			h("div", { class: "nn-toolbar__group nn-toolbar__group--marks", role: "group", "aria-label": "Text formatting" },
-				mark("bold", "bold", "Bold (Ctrl+B)", (c) => c.toggleBold()),
-				mark("italic", "italic", "Italic (Ctrl+I)", (c) => c.toggleItalic()),
-				mark("underline", "underline", "Underline (Ctrl+U)", (c) => c.toggleUnderline()),
-				mark("strike", "strike", "Strikethrough", (c) => c.toggleStrike()),
+			h("div", { class: "nn-toolbar__group", role: "group", "aria-label": t("Text style") }, this.styleButton),
+			h("div", { class: "nn-toolbar__group nn-toolbar__group--marks", role: "group", "aria-label": t("Text formatting") },
+				mark("bold", "bold", t("Bold (Ctrl+B)"), (c) => c.toggleBold()),
+				mark("italic", "italic", t("Italic (Ctrl+I)"), (c) => c.toggleItalic()),
+				mark("underline", "underline", t("Underline (Ctrl+U)"), (c) => c.toggleUnderline()),
+				mark("strike", "strike", t("Strikethrough"), (c) => c.toggleStrike()),
 			),
-			h("div", { class: "nn-toolbar__group", role: "group", "aria-label": "Checklist" }, mark("taskList", "checklist", "Checklist", (c) => c.toggleTaskList())),
-			h("div", { class: "nn-toolbar__group nn-toolbar__group--lists", role: "group", "aria-label": "Lists" },
-				mark("bulletList", "bulletList", "Bulleted list", (c) => c.toggleBulletList()),
-				mark("orderedList", "orderedList", "Numbered list", (c) => c.toggleOrderedList()),
+			h("div", { class: "nn-toolbar__group", role: "group", "aria-label": t("Checklist") }, mark("taskList", "checklist", t("Checklist"), (c) => c.toggleTaskList())),
+			h("div", { class: "nn-toolbar__group nn-toolbar__group--lists", role: "group", "aria-label": t("Lists") },
+				mark("bulletList", "bulletList", t("Bulleted list"), (c) => c.toggleBulletList()),
+				mark("orderedList", "orderedList", t("Numbered list"), (c) => c.toggleOrderedList()),
 			),
-			h("div", { class: "nn-toolbar__group", role: "group", "aria-label": "Insert" }, insertImage, insertAttachment, insertTable),
+			h("div", { class: "nn-toolbar__group", role: "group", "aria-label": t("Insert") }, insertImage, insertAttachment, insertTable),
 			this.tableGroup,
-			h("div", { class: "nn-toolbar__group nn-toolbar__group--history", role: "group", "aria-label": "History" }, undo, redo),
+			h("div", { class: "nn-toolbar__group nn-toolbar__group--history", role: "group", "aria-label": t("History") }, undo, redo),
 			this.imageInput,
 			this.attachmentInput,
 		);
@@ -167,12 +168,12 @@ export class EditorPane {
 			}
 		});
 
-		this.readonlyBanner = h("span", { class: "nn-readonly-banner", hidden: true }, icon("readOnly", 16), h("span", { text: "View only" }));
-		this.presence = h("div", { class: "nn-presence", "aria-label": "Also editing" });
+		this.readonlyBanner = h("span", { class: "nn-readonly-banner", hidden: true }, icon("readOnly", 16), h("span", { text: t("View only") }));
+		this.presence = h("div", { class: "nn-presence", "aria-label": t("Also editing") });
 
-		const share = iconButton("share", "Share", "nn-share-note");
+		const share = iconButton("share", t("Share"), "nn-share-note");
 		share.addEventListener("click", () => this.activeFileId !== null && callbacks.onShare(this.activeFileId));
-		const more = iconButton("more", "Note actions", "nn-note-actions-btn");
+		const more = iconButton("more", t("Note actions"), "nn-note-actions-btn");
 		more.setAttribute("aria-haspopup", "menu");
 		more.addEventListener("click", () => this.activeFileId !== null && showMenu(more, () => callbacks.noteMenuEntries(this.activeFileId!)));
 
@@ -194,15 +195,15 @@ export class EditorPane {
 				showMenu(this.locationChip, () => callbacks.moveMenuEntries(this.activeFileId!), { align: "start" });
 			}
 		});
-		this.pinIndicator = h("span", { class: "nn-pin-indicator", hidden: true, title: "Pinned" }, icon("pin", 16));
+		this.pinIndicator = h("span", { class: "nn-pin-indicator", hidden: true, title: t("Pinned") }, icon("pin", 16));
 		this.dateLine = h("div", { class: "nn-note-meta" }, h("span", { class: "nn-note-meta__date" }), this.pinIndicator, this.locationChip);
 		this.editorMount = h("div", { class: "nn-editor-mount" });
 		this.body = h("div", { class: "nn-editor-body", hidden: true }, h("div", { class: "nn-editor-column" }, this.dateLine, this.editorMount));
 
-		this.emptyTitle = h("h2", { class: "nn-empty-content__title", text: "No note selected" });
-		this.emptyText = h("p", { class: "nn-empty-content__text", text: "Pick a note from the list, or create a new one." });
+		this.emptyTitle = h("h2", { class: "nn-empty-content__title", text: t("No note selected") });
+		this.emptyText = h("p", { class: "nn-empty-content__text", text: t("Pick a note from the list, or create a new one.") });
 		this.emptyState = h("div", { class: "nn-editor-empty nn-empty-content" }, h("div", { class: "nn-empty-content__icon" }, icon("note", 64)), this.emptyTitle, this.emptyText);
-		this.loadingState = h("div", { class: "nn-editor-loading", hidden: true, role: "status" }, h("span", { class: "nn-spinner", "aria-hidden": "true" }), h("span", { text: "Opening note…" }));
+		this.loadingState = h("div", { class: "nn-editor-loading", hidden: true, role: "status" }, h("span", { class: "nn-spinner", "aria-hidden": "true" }), h("span", { text: t("Opening note…") }));
 
 		this.element = h("main", { class: "nn-editor-pane" }, this.toolbar, this.body, this.emptyState, this.loadingState);
 
@@ -420,24 +421,24 @@ export class EditorPane {
 		// those fold away on narrow panes (see the container queries in
 		// app.css), and this menu is then the way to reach them.
 		const marks: MenuEntry[] = [
-			{ label: "Bold", icon: "bold", checked: editor.isActive("bold"), onSelect: () => this.run((c) => c.toggleBold()) },
-			{ label: "Italic", icon: "italic", checked: editor.isActive("italic"), onSelect: () => this.run((c) => c.toggleItalic()) },
-			{ label: "Underline", icon: "underline", checked: editor.isActive("underline"), onSelect: () => this.run((c) => c.toggleUnderline()) },
-			{ label: "Strikethrough", icon: "strike", checked: editor.isActive("strike"), onSelect: () => this.run((c) => c.toggleStrike()) },
+			{ label: t("Bold"), icon: "bold", checked: editor.isActive("bold"), onSelect: () => this.run((c) => c.toggleBold()) },
+			{ label: t("Italic"), icon: "italic", checked: editor.isActive("italic"), onSelect: () => this.run((c) => c.toggleItalic()) },
+			{ label: t("Underline"), icon: "underline", checked: editor.isActive("underline"), onSelect: () => this.run((c) => c.toggleUnderline()) },
+			{ label: t("Strikethrough"), icon: "strike", checked: editor.isActive("strike"), onSelect: () => this.run((c) => c.toggleStrike()) },
 		];
 		const history: MenuEntry[] = [
-			{ label: "Undo", icon: "undo", onSelect: () => this.run((c) => c.undo()) },
-			{ label: "Redo", icon: "redo", onSelect: () => this.run((c) => c.redo()) },
+			{ label: t("Undo"), icon: "undo", onSelect: () => this.run((c) => c.undo()) },
+			{ label: t("Redo"), icon: "redo", onSelect: () => this.run((c) => c.redo()) },
 		];
 		return [
 			...blocks,
 			"separator",
 			...marks,
 			"separator",
-			{ label: "Bulleted list", icon: "bulletList", checked: editor.isActive("bulletList"), onSelect: () => this.run((c) => c.toggleBulletList()) },
-			{ label: "Numbered list", icon: "orderedList", checked: editor.isActive("orderedList"), onSelect: () => this.run((c) => c.toggleOrderedList()) },
-			{ label: "Checklist", icon: "checklist", checked: editor.isActive("taskList"), onSelect: () => this.run((c) => c.toggleTaskList()) },
-			{ label: "Block quote", icon: "quote", checked: editor.isActive("blockquote"), onSelect: () => this.run((c) => c.toggleBlockquote()) },
+			{ label: t("Bulleted list"), icon: "bulletList", checked: editor.isActive("bulletList"), onSelect: () => this.run((c) => c.toggleBulletList()) },
+			{ label: t("Numbered list"), icon: "orderedList", checked: editor.isActive("orderedList"), onSelect: () => this.run((c) => c.toggleOrderedList()) },
+			{ label: t("Checklist"), icon: "checklist", checked: editor.isActive("taskList"), onSelect: () => this.run((c) => c.toggleTaskList()) },
+			{ label: t("Block quote"), icon: "quote", checked: editor.isActive("blockquote"), onSelect: () => this.run((c) => c.toggleBlockquote()) },
 			// Undo/redo fold out of the toolbar first on narrow panes, and
 			// touch devices have no Ctrl+Z - so they're reachable here too.
 			"separator",
@@ -481,7 +482,7 @@ export class EditorPane {
 		}
 		this.locationChip.replaceChildren(...chipParts);
 		this.locationChip.disabled = !info.own;
-		this.locationChip.title = info.own ? "Move to another notebook" : info.locationLabel;
+		this.locationChip.title = info.own ? t("Move to another notebook") : info.locationLabel;
 	}
 
 	/** Offline, and this device has no copy of the note yet. Unlike
@@ -489,8 +490,8 @@ export class EditorPane {
 	 * once the connection is back. */
 	private showUnavailableOffline(): void {
 		this.loadingState.hidden = true;
-		this.emptyTitle.textContent = "Not available offline yet";
-		this.emptyText.textContent = "This note hasn't been downloaded to this device. It will open as soon as you're back online.";
+		this.emptyTitle.textContent = t("Not available offline yet");
+		this.emptyText.textContent = t("This note hasn't been downloaded to this device. It will open as soon as you're back online.");
 		this.emptyState.querySelector(".nn-empty-content__icon")!.replaceChildren(icon("cloudOff", 64));
 		this.emptyState.hidden = false;
 	}
@@ -605,7 +606,7 @@ export class EditorPane {
 					.join("")
 					.slice(0, 2)
 					.toUpperCase();
-				const avatar = h("span", { class: "nn-avatar", title: `${user.name} is editing`, text: initials });
+				const avatar = h("span", { class: "nn-avatar", title: t("{name} is editing", { name: user.name }), text: initials });
 				avatar.style.backgroundColor = user.color ?? "var(--color-primary-element)";
 				this.presence.appendChild(avatar);
 			}
@@ -637,8 +638,8 @@ export class EditorPane {
 		this.loadingState.hidden = true;
 		this.toolbar.hidden = true;
 		this.body.hidden = true;
-		this.emptyTitle.textContent = "This note couldn't be opened";
-		this.emptyText.textContent = "It may have been deleted, or you may no longer have access to it.";
+		this.emptyTitle.textContent = t("This note couldn't be opened");
+		this.emptyText.textContent = t("It may have been deleted, or you may no longer have access to it.");
 		this.emptyState.querySelector(".nn-empty-content__icon")!.replaceChildren(icon("alert", 64));
 		this.emptyState.hidden = false;
 	}
@@ -668,8 +669,8 @@ export class EditorPane {
 		this.toolbar.hidden = true;
 		this.body.hidden = true;
 		this.loadingState.hidden = true;
-		this.emptyTitle.textContent = "No note selected";
-		this.emptyText.textContent = "Pick a note from the list, or create a new one.";
+		this.emptyTitle.textContent = t("No note selected");
+		this.emptyText.textContent = t("Pick a note from the list, or create a new one.");
 		this.emptyState.querySelector(".nn-empty-content__icon")!.replaceChildren(icon("note", 64));
 		this.emptyState.hidden = false;
 	}

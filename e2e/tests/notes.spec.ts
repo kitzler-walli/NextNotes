@@ -1,6 +1,5 @@
-import { test, expect } from "@playwright/test";
 import { bobStatePath } from "../global-setup";
-import { createNoteInNotebookViaUi, createNoteViaApi, deleteNoteViaApi, deleteOpenNoteViaUi, editorLocator } from "../fixtures";
+import { test, expect, createNoteInNotebookViaUi, createNoteViaApi, deleteNoteViaApi, deleteOpenNoteViaUi, editorLocator } from "../fixtures";
 
 test.use({ storageState: bobStatePath });
 
@@ -118,7 +117,9 @@ test("browser Back/Forward move between opened notes and back to the list", asyn
 
 test("a link to a note that doesn't exist shows an error state instead of spinning", async ({ page }) => {
 	await page.goto("/apps/nextnotes/#note-999999999");
-	await expect(page.locator(".nn-empty-content__title")).toHaveText("This note couldn't be opened");
+	// The editor pane's message - the note list has its own empty state
+	// ("No notes yet") with the same class when the user has no notes.
+	await expect(page.locator(".nn-editor-pane .nn-empty-content__title")).toHaveText("This note couldn't be opened");
 });
 
 test("a new note left empty is discarded when moving on", async ({ page }) => {

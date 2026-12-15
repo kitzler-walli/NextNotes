@@ -1,8 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { bobStatePath } from "../global-setup";
-import { createNoteViaApi, deleteNoteViaApi, editorLocator, openNote, waitForCheckpointedText } from "../fixtures";
+import { test, expect, createNoteViaApi, deleteNoteViaApi, editorLocator, openNote, waitForCheckpointedText } from "../fixtures";
 
 test.use({ storageState: bobStatePath });
 

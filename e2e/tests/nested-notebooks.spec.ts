@@ -1,6 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import { bobStatePath } from "../global-setup";
-import { createNoteViaApi, createNotebookViaApi, deleteNotebookViaApi, listNotebooksViaApi, notebookNavItem, noteFolderViaApi, openNote } from "../fixtures";
+import { test, expect, createNoteViaApi, createNotebookViaApi, deleteNotebookViaApi, listNotebooksViaApi, notebookNavItem, noteFolderViaApi, openNote } from "../fixtures";
 
 test.use({ storageState: bobStatePath });
 
